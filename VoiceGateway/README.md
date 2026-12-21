@@ -1,6 +1,8 @@
-# WSL speech service
+# Legacy WSL speech service
 
-The desktop app runs gateway.py in the default WSL distribution. The launcher starts one Uvicorn process using the installed FastAPI app, waits for model warmup, and stops its child when the desktop exits. It does not change WSL networking or firewall settings.
+For the active native backend, see [Native Windows speech backend](Windows/README.md).
+
+The legacy launcher runs gateway.py in the default WSL distribution. It starts one Uvicorn process using the installed FastAPI app, waits for model warmup, and stops its child when the launcher exits. The current desktop app does not use this launcher. It does not change WSL networking or firewall settings.
 
 ## Local installation
 

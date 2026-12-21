@@ -53,7 +53,7 @@ public partial class MainWindow : Window
         Closing += (_, e) => { e.Cancel = !quitting; if (!quitting) Hide(); };
         StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) Hide(); };
         timer.Tick += (_, _) => vm.Check();
-        Loaded += (_, _) => { if (!timer.IsEnabled) { timer.Start(); vm.Check(true); } };
+        Loaded += (_, _) => { if (!timer.IsEnabled) { timer.Start(); vm.Check(); } };
     }
 
     private void Reveal()
@@ -83,7 +83,7 @@ public partial class MainWindow : Window
         timer.Stop();
         Native.UnregisterHotKey(hwnd, 1);
         try { await vm.Exit(); }
-        catch (Exception e) { MessageBox.Show("Check whether Gateway stopped.\n" + e.Message); }
+        catch (Exception e) { MessageBox.Show("Could not close the client.\n" + e.Message); }
         tray.Dispose();
         quitting = true;
         Close();

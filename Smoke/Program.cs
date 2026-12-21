@@ -32,7 +32,9 @@ class Program
             finally
             {
                 await window.Shutdown();
-                Console.WriteLine($"Service after exit: {await probe.Ready()}");
+                bool afterExit = await probe.Ready();
+                Console.WriteLine($"Service after exit: {afterExit}");
+                if (!afterExit) code = 1;
                 await probe.Close();
                 app.Shutdown(code);
             }

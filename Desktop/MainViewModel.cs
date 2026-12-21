@@ -24,9 +24,9 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public bool CanRecord => online && !busy || recorder != null;
     public bool Recording => recorder != null;
     public bool CanCopy => LastText.Length > 0;
-    public bool CanRetry => !online && !gateway.Running && !checking;
+    public bool CanRetry => !online && !checking;
     public ICommand ToggleCommand => new Command(() => Toggle(0));
-    public ICommand RetryCommand => new Command(() => Check(true));
+    public ICommand RetryCommand => new Command(Check);
     public ICommand CopyCommand => new Command(async () =>
     {
         try { Report(await Native.Output(LastText, 0)); }
@@ -43,7 +43,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         if (!closing) Notify?.Invoke(status);
     }
 
-    public async void Check(bool start = false)
+    public async void Check()
     {
         if (closing || checking) return;
         checking = true;
@@ -51,10 +51,8 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         {
             online = await gateway.Ready();
             if (closing) return;
-            if (!online && start) gateway.Start();
-            Service = online ? (gateway.Running ? "Local service ready" : "Connected to existing service")
-                : gateway.Running ? "Waiting for service. Startup may take a few minutes."
-                : gateway.Error ?? "Service offline. Try again.";
+            Service = online ? "Local service ready"
+                : "Service offline or warming up. Check the Windows speech backend.";
         }
         catch (Exception e) { Service = e.Message; }
         finally { checking = false; Changed(); }
@@ -95,12 +93,13 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         finally { recorder = null; busy = false; Changed(); }
     }
 
-    public async Task Exit()
+    public Task Exit()
     {
         closing = true;
         recorder?.Stop();
         Service = "Exiting...";
         Changed();
-        await gateway.Close();
+        gateway.Close();
+        return Task.CompletedTask;
     }
 }
