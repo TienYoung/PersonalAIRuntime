@@ -1,4 +1,4 @@
-"""Speech API for WSL and native Windows. Run with one GPU worker."""
+"""Speech API for native Windows. Run with one GPU worker."""
 import os
 import subprocess
 import tempfile
@@ -40,19 +40,12 @@ def decode(data):
         raise HTTPException(413, "Maximum 32 MiB")
     try:
         # FFmpeg needs seekable input for M4A files with a trailing moov atom.
-        if os.name == "nt":
-            from imageio_ffmpeg import get_ffmpeg_exe
-            with tempfile.TemporaryDirectory(prefix="voice-audio-") as directory:
-                source = Path(directory) / "audio"
-                source.write_bytes(data)
-                pcm = decode_pcm(get_ffmpeg_exe(), str(source),
-                                 creationflags=subprocess.CREATE_NO_WINDOW)
-        else:
-            with os.fdopen(os.memfd_create("voxtype-audio"), "w+b") as src:
-                src.write(data)
-                src.seek(0)
-                fd = src.fileno()
-                pcm = decode_pcm("ffmpeg", f"/proc/self/fd/{fd}", pass_fds=(fd,))
+        from imageio_ffmpeg import get_ffmpeg_exe
+        with tempfile.TemporaryDirectory(prefix="voice-audio-") as directory:
+            source = Path(directory) / "audio"
+            source.write_bytes(data)
+            pcm = decode_pcm(get_ffmpeg_exe(), str(source),
+                             creationflags=subprocess.CREATE_NO_WINDOW)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
         raise HTTPException(400, "Cannot decode audio. Try mono WAV.")
     if not pcm:
@@ -73,14 +66,12 @@ async def lifespan(app):
     from qwen_asr import Qwen3ASRModel
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA unavailable in this Python environment")
-    model_source = MODEL
-    if os.name == "nt":
-        from huggingface_hub import snapshot_download
-        from imageio_ffmpeg import get_ffmpeg_exe
-        get_ffmpeg_exe()
-        # Pass a local path so both Qwen's model and its processor use the same revision.
-        model_source = snapshot_download(MODEL, revision=WINDOWS_MODEL_REVISION,
-                                         local_files_only=True)
+    from huggingface_hub import snapshot_download
+    from imageio_ffmpeg import get_ffmpeg_exe
+    get_ffmpeg_exe()
+    # Pass a local path so both Qwen's model and its processor use the same revision.
+    model_source = snapshot_download(MODEL, revision=WINDOWS_MODEL_REVISION,
+                                     local_files_only=True)
     model = Qwen3ASRModel.from_pretrained(
         model_source, dtype=torch.bfloat16, device_map="cuda:0",
         max_inference_batch_size=1, max_new_tokens=1024)

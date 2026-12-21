@@ -1,7 +1,7 @@
 # Native Windows speech backend
 
 The Windows backend runs Qwen3-ASR-1.7B independently of the desktop client.
-It uses the server in `../WSL/server.py`, listens on TCP 8765, and keeps one
+It uses `server.py` in this directory, listens on TCP 8765, and keeps one
 GPU model loaded and warm while the desktop window is closed.
 
 ## Install
@@ -61,7 +61,7 @@ rule on a trusted private network; do not forward the port to the Internet.
 If other users or untrusted devices are on that subnet, restrict
 `-RemoteAddress` to the laptop's IP instead. From the laptop, check
 `http://<desktop-ip>:8765/health` and keep the existing Voxtype remote
-endpoint format from [the WSL documentation](../README.md).
+endpoint at `http://<desktop-ip>:8765/v1/audio/transcriptions`.
 
 ## Verify
 
