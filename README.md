@@ -4,9 +4,9 @@ The Windows client records speech and pastes the transcript. A separate native W
 
 ## Daily use
 
-First [install and start the Windows speech backend](VoiceGateway/Windows/README.md). Then build and run the [WinUI 3 client](WinUI/README.md). The backend stays online independently of the client.
+First [install and start the Windows speech backend](VoiceGateway/Windows/README.md). Then build and run the [WinUI 3 client](VoiceInput/README.md) in `PersonalAIRuntime.slnx`. The backend stays online independently of the client.
 
-1. Wait for the service to become ready. Closing the client does not stop the backend. The preview does not have a tray icon.
+1. Wait for the service to become ready. Closing the client does not stop the backend. The client does not have a tray icon.
 2. Focus a text field. Press **Ctrl + Alt + Space** to start and again to stop. Recording uses the default microphone and stops automatically after about 119 seconds. Check Windows microphone permissions and the default input device if recording fails.
 3. Dictation replaces the clipboard and sends Ctrl + V if the original window is still active. Keep the cursor in the same field. The app cannot distinguish fields within a window. Terminals and elevated apps may require manual paste. The recording button only copies the transcript. Use **Copy** to recover the last result.
 4. Close the window to exit the client. The backend stays online for other clients.
@@ -15,7 +15,7 @@ The client keeps audio and the last transcript in memory. Clipboard history, syn
 
 ## Components
 
-- [WinUI](WinUI/README.md) records a complete 16 kHz mono WAV, preserves the raw transcript and displays backend request activity.
+- [VoiceInput](VoiceInput/README.md) is a packaged WinUI 3 client with native controls. It records a complete 16 kHz mono WAV, preserves the raw transcript and displays backend request activity.
 - [VoiceGateway/Windows](VoiceGateway/Windows/README.md) starts the native Windows speech service independently of the client. The desktop app uses localhost; remote clients use the Windows host's LAN address.
 
 The Windows service uses a pinned model revision from the local Hugging Face cache. The retired WPF client and WSL launcher remain available in Git history.
@@ -27,7 +27,7 @@ Keep compute on the desktop. Measure real bottlenecks before tuning inference.
 Run from the repository root in PowerShell with the Windows backend running:
 
 ```powershell
-dotnet build WinUI/VoiceInput.WinUI.csproj -c Release
+dotnet build PersonalAIRuntime.slnx -c Release -p:Platform=x64
 uv run --project VoiceGateway/Windows --locked python -B -m unittest discover VoiceGateway/Windows -p test_activity.py
 curl.exe --fail-with-body http://127.0.0.1:8765/health
 curl.exe --fail-with-body http://127.0.0.1:8765/activity
@@ -37,5 +37,5 @@ Test dictation in an editor and a terminal. Switch windows during transcription 
 
 ## Next improvements
 
-- Validate the WinUI 3 client with real dictation and remote requests before packaging it. The upload-after-recording protocol cannot indicate that a remote user is speaking before the request arrives, and does not maintain a persistent device connection.
+- Validate the packaged WinUI 3 client with real dictation and remote requests before using it as the daily entry point. The upload-after-recording protocol cannot indicate that a remote user is speaking before the request arrives, and does not maintain a persistent device connection.
 - After more real-world use, consider an optional conservative transcript cleanup mode. Preserve the raw transcript, remove clear filler and stutters, improve punctuation and sentence boundaries, but do not invent facts or silently change names, numbers, terminology, or intended emphasis. Fall back to the raw transcript if cleanup fails.

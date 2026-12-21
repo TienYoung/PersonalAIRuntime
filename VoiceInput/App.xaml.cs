@@ -1,10 +1,10 @@
 using Microsoft.UI.Xaml;
 
-namespace VoiceInput.WinUI;
+namespace VoiceInput;
 
 public partial class App : Application
 {
-    private MainWindow? window;
+    private Window? window;
 
     public App() => InitializeComponent();
 

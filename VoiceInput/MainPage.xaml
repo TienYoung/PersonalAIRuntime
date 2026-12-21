@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="VoiceInput.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <StackPanel Padding="24" Spacing="16">
+            <TextBlock Text="Voice Input" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="Press Ctrl+Alt+Space to start or stop recording."
+                       TextWrapping="Wrap" />
+
+            <TextBlock Text="Speech service" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock x:Name="ServiceStatus" Text="Checking local model..."
+                       TextWrapping="Wrap" />
+
+            <TextBlock Text="Other devices" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock x:Name="RemoteStatus" Text="No recent requests"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Activity appears after another device uploads audio, not while it is speaking."
+                       TextWrapping="Wrap" />
+
+            <TextBlock Text="Your microphone" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <Button x:Name="RecordButton" Content="Start recording" Click="Record_Click" />
+            <TextBlock x:Name="CaptureStatus" Text="Ready to capture"
+                       TextWrapping="Wrap" />
+
+            <TextBlock Text="Last transcript" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBox x:Name="TranscriptBox" PlaceholderText="Your transcription will appear here."
+                     IsReadOnly="True" TextWrapping="Wrap" MinHeight="100"
+                     AcceptsReturn="True" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            <Button x:Name="CopyButton" Content="Copy" Click="Copy_Click"
+                    IsEnabled="False" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

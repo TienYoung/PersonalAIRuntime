@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "VoiceInput (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "VoiceInput (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

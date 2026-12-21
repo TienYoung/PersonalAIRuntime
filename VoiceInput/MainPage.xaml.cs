@@ -1,20 +1,21 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using WinRT.Interop;
 
-namespace VoiceInput.WinUI;
+namespace VoiceInput;
 
-public sealed partial class MainWindow : Window
+public sealed partial class MainPage : Page
 {
     private const int HotkeyId = 1;
     private readonly Gateway gateway = new();
     private readonly DispatcherQueueTimer refreshTimer;
     private readonly WindowProcedure procedure;
-    private readonly nint handle;
+    private nint handle;
     private Recorder? recorder;
     private string lastText = "";
-    private bool online, busy, polling, closed, hotkeyRegistered;
+    private bool online, busy, polling, closed, hotkeyRegistered, subclassed;
 
     private delegate nint WindowProcedure(nint hwnd, uint message, nint wParam, nint lParam,
                                             nuint id, nuint data);
@@ -28,34 +29,34 @@ public sealed partial class MainWindow : Window
     [DllImport("comctl32.dll")]
     private static extern nint DefSubclassProc(nint hwnd, uint message, nint wParam, nint lParam);
 
-    public MainWindow()
+    public MainPage()
     {
         InitializeComponent();
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(860, 760));
-        handle = WindowNative.GetWindowHandle(this);
         procedure = WindowMessage;
-        if (!SetWindowSubclass(handle, procedure, HotkeyId, 0))
-            CaptureStatus.Text = "Shortcut unavailable. Use the button to record.";
-        else
-        {
-            hotkeyRegistered = Native.RegisterHotKey(handle, HotkeyId, 0x4003, 0x20);
-            if (!hotkeyRegistered)
-                CaptureStatus.Text = "Shortcut in use by another app. Use the button to record.";
-        }
         refreshTimer = DispatcherQueue.CreateTimer();
         refreshTimer.Interval = TimeSpan.FromSeconds(2);
         refreshTimer.Tick += Refresh;
-        refreshTimer.Start();
-        _ = RefreshAsync();
-        Closed += (_, _) =>
+    }
+
+    internal void Start(MainWindow window)
+    {
+        handle = WindowNative.GetWindowHandle(window);
+        subclassed = SetWindowSubclass(handle, procedure, HotkeyId, 0);
+        if (subclassed)
+            hotkeyRegistered = Native.RegisterHotKey(handle, HotkeyId, 0x4003, 0x20);
+        if (!subclassed || !hotkeyRegistered)
+            CaptureStatus.Text = "Shortcut unavailable. Use the button to record.";
+        window.Closed += (_, _) =>
         {
             closed = true;
             refreshTimer.Stop();
             recorder?.Stop();
             if (hotkeyRegistered) Native.UnregisterHotKey(handle, HotkeyId);
-            RemoveWindowSubclass(handle, procedure, HotkeyId);
+            if (subclassed) RemoveWindowSubclass(handle, procedure, HotkeyId);
             _ = gateway.Close();
         };
+        refreshTimer.Start();
+        _ = RefreshAsync();
     }
 
     private nint WindowMessage(nint hwnd, uint message, nint wParam, nint lParam,
@@ -80,7 +81,6 @@ public sealed partial class MainWindow : Window
         {
             online = await gateway.Ready();
             if (closed) return;
-            ConnectionBadge.Text = online ? "Model ready" : "Offline";
             ServiceStatus.Text = online ? "Qwen3-ASR is ready" : "Backend offline or warming up";
             if (online)
             {
