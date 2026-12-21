@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional
 import numpy as np
 import uvicorn
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import PlainTextResponse
 
 MODEL = "Qwen/Qwen3-ASR-1.7B"
@@ -18,6 +18,10 @@ CONTEXT = ("\u8f6f\u4ef6\u5de5\u7a0b\u3001\u8ba1\u7b97\u673a\u56fe\u5f62\u5b66\u
            "\u4e13\u4e1a\u8bcd\u6c47\uff1aCMake\u3001Clang\u3001GCC\u3001LLVM\u3001Vulkan SDK\u3001"
            "C++\u3001Python\u3001Rust\u3001Unity\u3001Unreal Engine\u3001CUDA\u3002")
 LOCK = threading.Lock()
+ACTIVITY_LOCK = threading.Lock()
+ACTIVE = 0
+REMOTE_ACTIVE = 0
+LAST_REMOTE = 0.0
 LIMIT = 32 * 1024**2
 
 def decode_pcm(ffmpeg, source, **options):
@@ -94,19 +98,39 @@ app = FastAPI(lifespan=lifespan)
 def health():
     return {"ready": hasattr(app.state, "model"), "model": MODEL}
 
+@app.get("/activity")
+def activity():
+    with ACTIVITY_LOCK:
+        return {"active": ACTIVE > 0, "remote_active": REMOTE_ACTIVE > 0,
+                "remote_recent": LAST_REMOTE > 0 and time.monotonic() - LAST_REMOTE < 30}
+
 @app.post("/inference")
 @app.post("/v1/audio/transcriptions")
 @app.post("/audio/transcriptions")
-def recognize(file: UploadFile = File(...), language: Optional[str] = Form(None),
-              response_format: str = Form("json")):
+def recognize(request: Request, file: UploadFile = File(...), language: Optional[str] = Form(None),
+               response_format: str = Form("json")):
     # Ignore client model names. Only the preloaded model is served.
+    global ACTIVE, REMOTE_ACTIVE, LAST_REMOTE
+    remote = request.client is not None and request.client.host not in ("127.0.0.1", "::1")
     lang = {"zh": "Chinese", "zh-cn": "Chinese", "chinese": "Chinese",
             "en": "English", "english": "English"}.get((language or "").lower())
-    with LOCK:
-        start = time.perf_counter()
-        audio = decode(file.file.read(LIMIT + 1))
-        text = transcribe(app.state.model, audio, lang)
-        elapsed = (time.perf_counter() - start) * 1000
+    with ACTIVITY_LOCK:
+        ACTIVE += 1
+        if remote:
+            REMOTE_ACTIVE += 1
+            LAST_REMOTE = time.monotonic()
+    try:
+        with LOCK:
+            start = time.perf_counter()
+            audio = decode(file.file.read(LIMIT + 1))
+            text = transcribe(app.state.model, audio, lang)
+            elapsed = (time.perf_counter() - start) * 1000
+    finally:
+        with ACTIVITY_LOCK:
+            ACTIVE -= 1
+            if remote:
+                REMOTE_ACTIVE -= 1
+                LAST_REMOTE = time.monotonic()
     headers = {"Server-Timing": f"decode_asr;dur={elapsed:.1f}"}
     if response_format == "text":
         return PlainTextResponse(text, headers=headers)

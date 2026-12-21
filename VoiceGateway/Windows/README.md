@@ -76,6 +76,9 @@ curl.exe --fail-with-body -F "file=@$audio" -F 'language=zh' http://127.0.0.1:87
 Test a WAV and an M4A, then close the desktop client and retry `/health`
 and the laptop request. If the task fails after logon, inspect its state
 with `Get-ScheduledTask -TaskName 'Voice Input Speech Backend'` and the log.
+`GET /activity` reports whether any transcription request is in progress and
+whether a remote request arrived in the past 30 seconds. It contains no audio,
+transcripts or client IP addresses. Voxtype does not need to change.
 To remove autostart, stop the task and run
 `Unregister-ScheduledTask -TaskName 'Voice Input Speech Backend' -Confirm:$false`.
 

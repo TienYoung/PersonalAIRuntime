@@ -16,6 +16,7 @@ The client keeps audio and the last transcript in memory. Clipboard history, syn
 ## Components
 
 - [Desktop](Desktop/) is a C# WPF client using MVVM. It submits a complete 16 kHz mono WAV with a Chinese language hint and preserves the raw transcript.
+- [WinUI](WinUI/README.md) is a separate WinUI 3 client preview with a redesigned interface and backend activity indicator.
 - [VoiceGateway/Windows](VoiceGateway/Windows/README.md) starts the native Windows speech service independently of the client. The desktop app uses localhost; remote clients use the Windows host's LAN address.
 - [Smoke](Smoke/) checks window startup, hotkey registration, WAV encoding, transcription, and service availability after client exit.
 
@@ -36,6 +37,5 @@ Test dictation in an editor and a terminal. Switch windows during transcription 
 
 ## Next improvements
 
-- Show backend activity in the desktop client: active transcription requests and recent use by another device. The current upload-after-recording protocol cannot indicate that a remote user is speaking before the request arrives, and does not maintain a persistent device connection.
-- Migrate the desktop UI to WinUI 3 without changing the independent backend, global shortcut, or paste behavior.
+- Validate the WinUI 3 client with real dictation and remote requests before changing the default desktop entry point. The upload-after-recording protocol cannot indicate that a remote user is speaking before the request arrives, and does not maintain a persistent device connection.
 - After more real-world use, consider an optional conservative transcript cleanup mode. Preserve the raw transcript, remove clear filler and stutters, improve punctuation and sentence boundaries, but do not invent facts or silently change names, numbers, terminology, or intended emphasis. Fall back to the raw transcript if cleanup fails.

@@ -15,6 +15,7 @@ internal sealed class Gateway
     };
     private record Health(bool Ready, string Model);
     private record Transcript(string Text);
+    internal record Activity(bool Active, bool RemoteActive, bool RemoteRecent);
 
     public async Task<bool> Ready()
     {
@@ -38,6 +39,16 @@ internal sealed class Gateway
         using var response = await http.PostAsync("v1/audio/transcriptions", body);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<Transcript>())?.Text?.Trim() ?? "";
+    }
+
+    public async Task<Activity?> GetActivity()
+    {
+        using var timeout = new CancellationTokenSource(1500);
+        try { return await http.GetFromJsonAsync<Activity>("activity", timeout.Token); }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     public Task Close()
