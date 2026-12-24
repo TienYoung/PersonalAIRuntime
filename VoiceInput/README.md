@@ -27,8 +27,8 @@ The native Python/CUDA backend is a separate installation. The relative path
 lookup is intended for running from this development repository; an installed
 client would need a different way to locate the backend.
 
-Press **Ctrl+Alt+Space** to start recording and again to stop; text is pasted
-into the original window when possible. The button records and copies to the
-clipboard instead. **Other devices** reports requests after remote clients
+With Voice Input focused, press **F8** or click the recording button to start
+and again to stop. The transcript is copied to the clipboard for manual paste.
+**Other devices** reports requests after remote clients
 upload audio, not microphone activity before upload. Remote clients do not
 need to change.

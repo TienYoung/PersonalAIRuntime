@@ -9,8 +9,12 @@
             <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="12" RowSpacing="8">
                 <Button x:Name="RecordButton" Content="Start recording" Click="Record_Click"
                         IsEnabled="False" Style="{StaticResource AccentButtonStyle}"
-                        AutomationProperties.AcceleratorKey="Ctrl+Alt+Space" />
-                <TextBlock Grid.Column="1" Text="Ctrl + Alt + Space" VerticalAlignment="Center"
+                        AutomationProperties.AcceleratorKey="F8">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="F8" />
+                    </Button.KeyboardAccelerators>
+                </Button>
+                <TextBlock Grid.Column="1" Text="F8" VerticalAlignment="Center"
                            TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="CaptureStatus"
                            Text="Ready to capture" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
