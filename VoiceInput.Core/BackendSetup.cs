@@ -23,7 +23,7 @@ public sealed class BackendSetup
     internal string LlamaServer => string.IsNullOrEmpty(customServer) ? LlamaInstaller.Binary(Root) : customServer;
     public bool HasRuntime => Directory.Exists(Root);
 
-    private FileStream AcquireLock()
+    internal FileStream AcquireLock()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Root)!);
         return new FileStream(Root + ".lock", FileMode.CreateNew, FileAccess.Write, FileShare.None,
@@ -43,6 +43,7 @@ public sealed class BackendSetup
         if (BackendControl.IsRunning()) throw new InvalidOperationException("Stop the backend before removal.");
         if (!HasRuntime) return;
         CheckOwner();
+        new LanFirewall(Root).Set(false);
         File.Delete(Marker);
         // Keep the ownership marker until the end so interrupted removal can be retried.
         foreach (var entry in new DirectoryInfo(Root).EnumerateFileSystemInfos())

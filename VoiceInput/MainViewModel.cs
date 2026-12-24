@@ -69,7 +69,7 @@ internal sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             if (!await gateway.Ready(lifetime.Token) && !Closed && !BackendControl.IsRunning())
             {
-                if (setup.Prepared()) StartBackend();
+                if (setup.Prepared()) await StartBackendAsync();
                 else startupError = "Set up local speech and editing models to begin.";
             }
         }
@@ -78,9 +78,10 @@ internal sealed partial class MainViewModel : ObservableObject, IDisposable
         await RefreshAsync();
     }
 
-    private void StartBackend()
+    private async Task StartBackendAsync()
     {
-        BackendControl.Start(setup);
+        ServiceStatus = "Checking Windows Firewall...";
+        await BackendControl.StartAsync(setup, lifetime.Token);
         warmupStarted = Environment.TickCount64;
         stoppedByUser = false;
         startupError = null;
@@ -112,7 +113,9 @@ internal sealed partial class MainViewModel : ObservableObject, IDisposable
                                                 : "Backend starting or warming up...");
             var activity = online ? await gateway.GetActivity(lifetime.Token) : null;
             if (Closed) return;
-            RemoteStatus = !online ? "Waiting for the backend" : activity switch
+            RemoteStatus = !online ? "Waiting for the backend"
+                : !BackendControl.ListeningOnLan() ? "Local only. Check firewall and restart."
+                : activity switch
             {
                 { RemoteActive: true } => "Transcribing remote audio",
                 { RemoteRecent: true } => "Remote request received recently",
@@ -121,6 +124,7 @@ internal sealed partial class MainViewModel : ObservableObject, IDisposable
             };
         }
         catch (OperationCanceledException) when (Closed) { }
+        catch (System.Net.NetworkInformation.NetworkInformationException) { RemoteStatus = "Network status unavailable"; }
         finally { polling = false; UpdateCommands(); }
     }
 
@@ -172,7 +176,7 @@ internal sealed partial class MainViewModel : ObservableObject, IDisposable
                     if (!Closed && installing) ServiceStatus = message;
                 });
                 await setup.InstallAsync(progress, lifetime.Token);
-                if (!Closed) StartBackend();
+                if (!Closed) await StartBackendAsync();
             }
         }
         catch (Exception error) { if (!Closed) startupError = (remove ? "Removal failed: " : "") + error.Message; }

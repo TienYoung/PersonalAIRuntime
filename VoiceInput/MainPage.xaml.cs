@@ -58,8 +58,8 @@ public sealed partial class MainPage : Page
             XamlRoot = XamlRoot,
             Title = remove ? "Remove all local dependencies?" : "Set up local voice input?",
             Content = remove
-                ? $"Permanently delete everything in:\n\n{root}\n\nThis includes both models, Python, uv, llama.cpp, libraries, caches and logs. Your dictionary and source files stay intact. Setup will need to download the runtime again."
-                : $"Install uv, Python, GPU libraries, llama.cpp and both Qwen models in:\n\n{root}\n\nAllow several GB of downloads and disk space. An NVIDIA driver supporting CUDA 13.5 is required. Keep this window open until setup finishes.",
+                ? $"Permanently delete everything in:\n\n{root}\n\nThis includes both models, Python, uv, llama.cpp, libraries, caches and logs. Windows may request approval to remove the firewall rule. Your dictionary and source files stay intact."
+                : $"Install uv, Python, GPU libraries, llama.cpp and both Qwen models in:\n\n{root}\n\nAllow several GB of downloads and disk space. An NVIDIA driver supporting CUDA 13.5 is required. Keep this window open until setup finishes.\n\nWindows will request firewall access for local subnets on private networks. Only approve on trusted networks. The service has no authentication or encryption.",
             PrimaryButtonText = remove ? "Remove runtime" : "Download and set up",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close

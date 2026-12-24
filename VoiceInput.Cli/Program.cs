@@ -26,13 +26,14 @@ try
             Console.WriteLine($"Running: {BackendControl.IsRunning()}");
             Console.WriteLine($"Ready: {ready}");
             Console.WriteLine($"Editor: {gateway.EditorReady}");
+            if (ready) Console.WriteLine($"LAN listener: {BackendControl.ListeningOnLan()}");
             if (ready) Console.WriteLine($"Activity: {await gateway.GetActivity(token)}");
             break;
         case ["start"]:
             if (!await gateway.Ready(token) && !BackendControl.IsRunning())
             {
                 if (!setup.Prepared()) throw new InvalidOperationException("Run setup first.");
-                BackendControl.Start(setup);
+                await BackendControl.StartAsync(setup, token);
             }
             using (var startup = CancellationTokenSource.CreateLinkedTokenSource(token))
             {
@@ -40,6 +41,7 @@ try
                 while (!await gateway.Ready(startup.Token)) await Task.Delay(1000, startup.Token);
             }
             Console.WriteLine("Speech ready.");
+            if (!BackendControl.ListeningOnLan()) Console.Error.WriteLine("Local only. Check Windows Firewall and restart the backend to retry.");
             break;
         case ["stop"]:
             if (!BackendControl.IsRunning()) throw new InvalidOperationException("No local backend is running.");

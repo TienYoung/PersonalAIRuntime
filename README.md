@@ -45,8 +45,10 @@ environments contain absolute paths.
 - To migrate personal aliases, copy `VoiceGateway/Windows/dictionary.local.json`
   separately. It is ignored by Git. Setup preserves an existing copy.
 - [Manual downloads, file locations and troubleshooting](VoiceGateway/Windows/README.md).
-  The backend listens on port 8765 on all interfaces without authentication.
-  Leave inbound access blocked unless you explicitly configure a trusted LAN.
+  On first backend start, Windows may ask to allow TCP 8765 from local subnets
+  on private networks. Approve only on trusted networks. LAN traffic is
+  unauthenticated and unencrypted. Cancel for local-only use until the next
+  backend start. [Network settings](VoiceGateway/Windows/README.md#lan-access).
 
 ## Daily use
 
@@ -89,7 +91,5 @@ Check that F8 toggles recording only in Voice Input and the transcript can be pa
 
 ## Next improvements
 
-- Make the backend listen on loopback by default and require explicit opt-in
-  for LAN access. Document migration for existing remote clients and evaluate
-  authentication and transport encryption before supporting untrusted networks.
+- Evaluate authentication and transport encryption before supporting untrusted networks.
 - Validate the packaged WinUI 3 client with real dictation and remote requests before using it as the daily entry point. The upload-after-recording protocol cannot indicate that a remote user is speaking before the request arrives, and does not maintain a persistent device connection.

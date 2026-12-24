@@ -40,7 +40,7 @@ Choose **Set up** to install uv, the Python environment and llama.cpp.
 and initializes the dictionary only if missing. `prepare.py` checks CUDA and
 FFmpeg and prepares both models using the Hugging Face cache.
 Setup requires internet access and an NVIDIA driver supporting CUDA 13.5.
-It does not install drivers, certificates or firewall rules. If interrupted,
+It does not install drivers or certificates. If interrupted,
 reopen the app and retry. For runtime failures inspect `.runtime/server.log`.
 Use **Stop backend** followed by **Remove runtime** to delete dependencies,
 including partial downloads. The confirmation shows the exact path. Removal
@@ -63,7 +63,10 @@ recent Clean or Polish results to localhost, including raw fallbacks. Entries
 expire after five minutes or when the window closes. **Clear context** drops
 the history, leaving the displayed transcript and clipboard unchanged.
 Raw neither reads nor updates history.
-**Other devices** reports requests after remote clients
+Backend startup checks Windows Firewall and requests UAC approval if the
+private LAN rule is missing or needs repair. Cancel to use this PC only.
+See [LAN access](../VoiceGateway/Windows/README.md#lan-access) for scope and
+migration. **Other devices** reports requests after remote clients
 upload audio, not microphone activity before upload. Remote clients do not
 need to change.
 

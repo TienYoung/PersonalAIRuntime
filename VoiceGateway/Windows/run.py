@@ -35,8 +35,9 @@ try:
 
         sys.path.insert(0, str(HERE))
         os.environ["HF_HUB_OFFLINE"] = "1"
+        host = "0.0.0.0" if os.environ.get("VOICE_LAN") == "1" else "127.0.0.1"
         server = uvicorn.Server(uvicorn.Config(
-            "server:app", host="0.0.0.0", port=8765, workers=1,
+            "server:app", host=host, port=8765, workers=1,
             proxy_headers=False, access_log=False))
         stop_event = kernel32.CreateEventW(None, False, False, STOP_EVENT_NAME)
         if not stop_event:

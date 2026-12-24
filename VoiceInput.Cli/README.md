@@ -17,6 +17,11 @@ dotnet run --project VoiceInput.Cli -- stop
 backend or waits up to four minutes for warmup. Closing the CLI leaves it
 running. `stop` requests shutdown for all devices only when the service reports
 it is idle. Wait until `status` shows `Running: False` before setup or removal.
+`LAN listener` reports whether the running service binds all IPv4 interfaces.
+`start` checks the same [LAN rule](../VoiceGateway/Windows/README.md#lan-access)
+as the desktop app. If firewall approval is declined, the backend starts on
+loopback. Stop and start the backend to retry. Runtime removal may request administrator
+approval to remove its firewall rule. Canceling approval aborts removal.
 
 `transcribe` accepts a supported audio file (up to 32 MiB and 120 seconds).
 `record` uses the default microphone for 1 to 119 seconds. Both require a

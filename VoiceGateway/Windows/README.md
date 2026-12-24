@@ -122,23 +122,28 @@ Run `dotnet run --project VoiceInput.Cli -- start` for troubleshooting.
 The [CLI](../../VoiceInput.Cli/README.md) and WinUI client reuse the same backend.
 If the service fails at startup,
 check the log for an occupied port, a missing model snapshot or CUDA failure.
-The backend binds `0.0.0.0:8765` for laptop clients, but Windows Firewall
-must explicitly restrict inbound access.
 
 ## LAN access
 
-From an **elevated** PowerShell, add an inbound rule for the trusted home
-subnet. Replace the example subnet with your actual network, and remove an
-old rule if the network changes:
+When starting a new backend, both launchers check Windows Firewall. If the
+managed rule is missing or needs repair, Windows requests UAC approval for
+Windows PowerShell. Only the firewall change runs elevated. The inbound
+`Voice Input Speech Backend (VoiceInput.LAN.<id>)` rule allows TCP 8765 on
+the Private profile from `LocalSubnet`, with edge traversal blocked. This
+covers local subnets, not just one device. Runtime removal deletes this rule.
 
-```powershell
-New-NetFirewallRule -DisplayName 'Voice Input Speech Backend LAN' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -Profile Private -RemoteAddress 192.168.1.0/24
-```
+The backend binds `0.0.0.0:8765` after verification. If approval is declined,
+the rule cannot be verified, or any firewall profile is disabled or allows
+inbound traffic by default, it binds `127.0.0.1:8765` instead. Stop and start
+the backend to retry. Closing the client alone leaves the current worker running.
 
-The HTTP API has **no authentication or encryption**. Only enable this
-rule on a trusted private network; do not forward the port to the Internet.
-If other users or untrusted devices are on that subnet, restrict
-`-RemoteAddress` to the laptop's IP instead. From the laptop, check
+**Upgrading:** restart the backend and review old manual firewall rules,
+including `Voice Input Speech Backend LAN`. Other allow rules, proxies and
+port forwarding can widen access. The app only manages its own rule and
+checks policy at startup. Keep Windows Firewall enabled.
+
+The HTTP API has **no authentication or encryption**. Only enable sharing on
+trusted networks; never forward the port to the Internet. From the laptop, check
 `http://<desktop-ip>:8765/health` and keep the existing Voxtype remote
 endpoint at `http://<desktop-ip>:8765/v1/audio/transcriptions`.
 

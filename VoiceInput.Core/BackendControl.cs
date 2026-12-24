@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 
 namespace VoiceInput;
@@ -42,8 +44,13 @@ public static class BackendControl
         return null;
     }
 
-    public static void Start(BackendSetup setup)
+    public static async Task StartAsync(BackendSetup setup, CancellationToken token)
     {
+        if (IsRunning()) return;
+        using var guard = setup.AcquireLock();
+        if (!setup.Prepared()) throw new InvalidOperationException("Run setup before starting the backend.");
+        bool lan = await Task.Run(() => new LanFirewall(setup.Root).EnsureAccess(), token);
+        token.ThrowIfCancellationRequested();
         if (IsRunning()) return;
         var info = new ProcessStartInfo(setup.PythonWindow)
         {
@@ -53,10 +60,16 @@ public static class BackendControl
             CreateNoWindow = true
         };
         setup.Configure(info);
+        info.Environment["VOICE_LAN"] = lan ? "1" : "0";
         info.Environment["VOICE_LLAMA_SERVER"] = setup.LlamaServer;
         using var process = Process.Start(info);
         if (process is null) throw new InvalidOperationException("Could not start the speech backend.");
     }
+
+    // A wildcard listener does not imply that a remote device can reach it.
+    public static bool ListeningOnLan() =>
+        IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()
+            .Any(endpoint => endpoint.Port == 8765 && endpoint.Address.Equals(IPAddress.Any));
 
     public static async Task<bool> StopAsync(Gateway gateway, CancellationToken token)
     {
