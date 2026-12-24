@@ -50,7 +50,9 @@ remains outside this directory. Back it up separately.
 ## Dictation
 
 With Voice Input focused, press **F8** or click the recording button to start
-and again to stop. The transcript is copied to the clipboard for manual paste.
+and again to stop. The same short Windows navigation click plays when capture
+starts and ends, including at the time limit. If the system sound file is
+missing, recording continues silently. The transcript is copied to the clipboard for manual paste.
 Select **Raw**, **Clean** (default on launch), or **Polish** before recording.
 Clean and Polish use the optional local editor. The status indicates when the
 original is returned instead. When the two differ, **Show original** changes

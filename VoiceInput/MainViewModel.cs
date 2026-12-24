@@ -184,9 +184,18 @@ internal sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    internal event Action? RecordingChanged;
+    private bool wasRecording;
+
     private void OnStateChanged()
     {
         if (Closed) return;
+        bool recording = session.State == DictationState.Recording;
+        if (recording != wasRecording)
+        {
+            wasRecording = recording;
+            RecordingChanged?.Invoke();
+        }
         if (session.State == DictationState.Recording) CaptureStatus = "Listening... press again to finish.";
         if (session.State == DictationState.Transcribing) CaptureStatus = "Transcribing your audio...";
         UpdateCommands();

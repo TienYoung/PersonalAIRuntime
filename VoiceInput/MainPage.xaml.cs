@@ -1,17 +1,30 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using System.Runtime.InteropServices;
 
 namespace VoiceInput;
 
 public sealed partial class MainPage : Page
 {
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
+    private static extern bool PlaySound(string sound, nint module, uint flags);
+
+    private static void PlayRecordingCue()
+    {
+        const uint asyncPlayback = 0x1, noDefault = 0x2, fileName = 0x20000;
+        var sound = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            "Media", "Windows Navigation Start.wav");
+        PlaySound(sound, 0, asyncPlayback | noDefault | fileName);
+    }
+
     private readonly DispatcherQueueTimer refreshTimer;
     internal MainViewModel ViewModel { get; }
 
     public MainPage()
     {
         ViewModel = new MainViewModel(ConfirmAsync, TranscriptClipboard.CopyAsync);
+        ViewModel.RecordingChanged += PlayRecordingCue;
         InitializeComponent();
         refreshTimer = DispatcherQueue.CreateTimer();
         refreshTimer.Interval = TimeSpan.FromSeconds(2);

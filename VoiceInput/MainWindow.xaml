@@ -14,7 +14,7 @@
     <Grid RowDefinitions="Auto,*">
         <TitleBar x:Name="AppTitleBar" Title="Voice Input">
             <TitleBar.IconSource>
-                <FontIconSource Glyph="&#xE720;" FontSize="16" />
+                <ImageIconSource ImageSource="ms-appx:///Assets/Square44x44Logo.png" />
             </TitleBar.IconSource>
         </TitleBar>
         <Frame x:Name="RootFrame" Grid.Row="1" Background="{ThemeResource LayerFillColorDefaultBrush}" />
