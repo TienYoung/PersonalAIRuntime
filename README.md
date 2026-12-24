@@ -83,4 +83,5 @@ Check that F8 toggles recording only in Voice Input and the transcript can be pa
 
 ## Next improvements
 
+- [Refactor the Windows client in three stages](VoiceInput/README.md#planned-client-refactor): extract shared services, adopt MVVM, then expand the CLI and automated tests.
 - Validate the packaged WinUI 3 client with real dictation and remote requests before using it as the daily entry point. The upload-after-recording protocol cannot indicate that a remote user is speaking before the request arrives, and does not maintain a persistent device connection.

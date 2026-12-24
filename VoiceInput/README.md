@@ -62,3 +62,29 @@ Raw neither reads nor updates history.
 **Other devices** reports requests after remote clients
 upload audio, not microphone activity before upload. Remote clients do not
 need to change.
+
+## Planned client refactor
+
+The desktop client and `VoiceGateway/Setup` currently share `BackendSetup.cs`
+and `BackendControl.cs` through direct source includes. The goal is to let
+both clients and automated tests use the same behavior without opening a
+WinUI window. Implement and verify each stage separately.
+
+1. **Extract `VoiceInput.Core`.** Move setup, backend lifecycle, HTTP calls,
+   recording and dictation session state (including recent context) into a
+   class library with no WinUI dependency. Replace the source includes with
+   project references from both clients. Keep `setup.ps1` working.
+2. **Adopt MVVM in `VoiceInput`.** Use `CommunityToolkit.Mvvm` for observable
+   state and asynchronous commands in `MainViewModel`. Bind the existing
+   XAML controls to it. Keep window events, dialogs and clipboard integration
+   in the desktop client. Preserve the layout, F8 behavior and all three modes.
+3. **Expand the CLI and tests.** Evolve `VoiceGateway/Setup` into
+   `VoiceInput.Cli` with setup, status, start, stop, runtime removal, file
+   transcription and recording commands. Retain offline setup and removal
+   safeguards. Add `VoiceInput.Tests` for state transitions, cancellation,
+   context expiry and error recovery without a GPU or microphone.
+
+Keep the Python backend, HTTP contract, models and `.runtime` layout unchanged.
+Verify both clients against the same backend. Check microphone recording,
+clipboard output, UI thread updates and closing the window during an operation.
+Closing the window must leave the backend available to other devices.
