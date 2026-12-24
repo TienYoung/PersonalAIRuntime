@@ -14,8 +14,10 @@ if (!(Get-Command nvidia-smi -ErrorAction SilentlyContinue)) {
 }
 Push-Location $PSScriptRoot
 try {
-    $prepare = @('run', '--project', 'VoiceGateway/Setup/Setup.csproj')
-    if ($Offline) { $prepare += @('--no-restore', '--', '--offline') }
+    $prepare = @('run', '--project', 'VoiceInput.Cli/VoiceInput.Cli.csproj')
+    if ($Offline) { $prepare += '--no-restore' }
+    $prepare += @('--', 'setup')
+    if ($Offline) { $prepare += '--offline' }
     & dotnet @prepare
     if ($LASTEXITCODE) { throw 'Backend setup failed. See VoiceGateway/Windows/README.md for manual downloads.' }
     if (!$BackendOnly) {

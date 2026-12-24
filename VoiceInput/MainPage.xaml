@@ -7,8 +7,8 @@
         <Grid Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="16"
               MinHeight="{Binding ActualHeight, ElementName=Viewport}">
             <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="12" RowSpacing="8">
-                <Button x:Name="RecordButton" Content="Start recording" Click="Record_Click"
-                        IsEnabled="False" Style="{StaticResource AccentButtonStyle}"
+                <Button Content="{x:Bind ViewModel.RecordLabel, Mode=OneWay}" Command="{x:Bind ViewModel.RecordCommand}"
+                        Style="{StaticResource AccentButtonStyle}"
                         AutomationProperties.AcceleratorKey="F8">
                     <Button.KeyboardAccelerators>
                         <KeyboardAccelerator Key="F8" />
@@ -16,30 +16,31 @@
                 </Button>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
                     <TextBlock Text="F8" VerticalAlignment="Center"/>
-                    <ComboBox x:Name="Mode" SelectedIndex="1" AutomationProperties.Name="Dictation mode">
+                    <ComboBox SelectedIndex="{x:Bind ViewModel.ModeIndex, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.CanSelectMode, Mode=OneWay}" AutomationProperties.Name="Dictation mode">
                         <ComboBoxItem Content="Raw"/>
                         <ComboBoxItem Content="Clean"/>
                         <ComboBoxItem Content="Polish"/>
                     </ComboBox>
                 </StackPanel>
-                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="CaptureStatus"
-                           Text="Ready to capture" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="2"
+                           Text="{x:Bind ViewModel.CaptureStatus, Mode=OneWay}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             </Grid>
 
             <Grid Grid.Row="1" RowDefinitions="Auto,*" ColumnDefinitions="*,Auto,Auto" RowSpacing="4">
-                <CheckBox x:Name="Original" Content="Show original" IsEnabled="False"
-                          Click="Original_Click"/>
-                <Button Grid.Column="1" x:Name="ClearContext" Click="ClearContext_Click"
-                        Content="Clear context" IsEnabled="False" Style="{StaticResource SubtleButtonStyle}"
+                <CheckBox Content="Show original" IsEnabled="{x:Bind ViewModel.HasOriginal, Mode=OneWay}"
+                          IsChecked="{x:Bind ViewModel.ShowOriginal, Mode=TwoWay}"/>
+                <Button Grid.Column="1" Command="{x:Bind ViewModel.ClearContextCommand}"
+                        Content="Clear context" Style="{StaticResource SubtleButtonStyle}"
                         ToolTipService.ToolTip="Forget recent dictation used for term corrections"/>
-                <Button Grid.Column="2" x:Name="CopyButton" Click="Copy_Click" IsEnabled="False"
+                <Button Grid.Column="2" Command="{x:Bind ViewModel.CopyCommand}"
                         Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="Copy transcript">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE8C8;" FontSize="16" />
                         <TextBlock Text="Copy" />
                     </StackPanel>
                 </Button>
-                <TextBox Grid.Row="1" Grid.ColumnSpan="3" x:Name="TranscriptBox"
+                <TextBox Grid.Row="1" Grid.ColumnSpan="3" Text="{x:Bind ViewModel.Transcript, Mode=OneWay}"
                          AutomationProperties.Name="Last transcript"
                          PlaceholderText="Your transcription will appear here."
                          IsReadOnly="True" TextWrapping="Wrap" MinHeight="88"
@@ -52,21 +53,21 @@
                 <FontIcon Glyph="&#xE9D9;" FontSize="16" />
                 <StackPanel Grid.Column="1">
                     <TextBlock Text="Speech service" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                    <TextBlock x:Name="ServiceStatus" Text="Checking local model..." TextWrapping="Wrap"
+                    <TextBlock Text="{x:Bind ViewModel.ServiceStatus, Mode=OneWay}" TextWrapping="Wrap"
                                Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
-                <Button Grid.Column="2" x:Name="StopBackendButton" Content="Stop backend"
-                        VerticalAlignment="Center" Click="StopBackend_Click" IsEnabled="False"
-                        ToolTipService.ToolTip="Stop the speech service for all devices" />
+                <Button Grid.Column="2" Content="{x:Bind ViewModel.BackendLabel, Mode=OneWay}"
+                        VerticalAlignment="Center" Command="{x:Bind ViewModel.ManageBackendCommand}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.BackendTip, Mode=OneWay}" />
                 <FontIcon Grid.Row="1" Glyph="&#xE772;" FontSize="16" />
                 <StackPanel Grid.Row="1" Grid.Column="1"
                             ToolTipService.ToolTip="Activity appears after a device uploads audio.">
                     <TextBlock Text="Other devices" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="RemoteStatus" Text="No recent requests" TextWrapping="Wrap"
+                    <TextBlock Text="{x:Bind ViewModel.RemoteStatus, Mode=OneWay}" TextWrapping="Wrap"
                                Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
-                <Button Grid.Row="1" Grid.Column="2" x:Name="RemoveButton" Content="Remove runtime"
-                        Click="Remove_Click" IsEnabled="False" VerticalAlignment="Center"
+                <Button Grid.Row="1" Grid.Column="2" Content="Remove runtime"
+                        Command="{x:Bind ViewModel.RemoveCommand}" VerticalAlignment="Center"
                         ToolTipService.ToolTip="Stop the backend first to remove local models, dependencies and cache" />
             </Grid>
         </Grid>

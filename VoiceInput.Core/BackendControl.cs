@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace VoiceInput;
 
-internal static class BackendControl
+public static class BackendControl
 {
     private const string StopEvent = @"Local\PersonalAIRuntime.SpeechBackend.Stop";
     private const uint EventModifyState = 0x0002;
@@ -20,7 +20,7 @@ internal static class BackendControl
     [DllImport("kernel32.dll")]
     private static extern bool CloseHandle(nint handle);
 
-    internal static bool IsRunning()
+    public static bool IsRunning()
     {
         // The mutex covers startup and teardown as well as the HTTP serving phase.
         nint handle = OpenMutex(0x00100000, false, @"Local\PersonalAIRuntime.SpeechBackend.SingleInstance");
@@ -29,7 +29,7 @@ internal static class BackendControl
         return true;
     }
 
-    internal static string? FindDevelopmentBackend()
+    public static string? FindDevelopmentBackend()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory != null)
@@ -42,7 +42,7 @@ internal static class BackendControl
         return null;
     }
 
-    internal static void Start(BackendSetup setup)
+    public static void Start(BackendSetup setup)
     {
         if (IsRunning()) return;
         var info = new ProcessStartInfo(setup.PythonWindow)
@@ -57,8 +57,12 @@ internal static class BackendControl
         if (process is null) throw new InvalidOperationException("Could not start the speech backend.");
     }
 
-    internal static bool Stop()
+    public static async Task<bool> StopAsync(Gateway gateway, CancellationToken token)
     {
+        var activity = await gateway.GetActivity(token);
+        token.ThrowIfCancellationRequested();
+        if (activity is not { Active: false })
+            throw new InvalidOperationException("Cannot confirm the backend is idle. Try again shortly.");
         nint handle = OpenEvent(EventModifyState, false, StopEvent);
         if (handle == 0) return false;
         try

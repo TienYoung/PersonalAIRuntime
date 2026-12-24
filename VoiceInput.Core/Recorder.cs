@@ -5,7 +5,14 @@ using NAudio.Wave;
 
 namespace VoiceInput;
 
-internal sealed class Recorder : IDisposable
+internal interface IRecorder : IDisposable
+{
+    Task<byte[]> Completion { get; }
+    void Start();
+    void Stop();
+}
+
+internal sealed class Recorder : IRecorder
 {
     private readonly WaveInEvent mic = new()
     {

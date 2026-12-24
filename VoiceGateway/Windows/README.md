@@ -9,7 +9,7 @@ and keeps the loaded models running while the desktop window is closed.
 Follow the [new PC checklist](../../README.md#first-run-on-a-new-windows-pc).
 For automated backend setup only, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -BackendOnly`
 from the repository root. Stop the backend before repairing an existing installation.
-Both routes use `BackendSetup.cs` and place private dependencies under
+Both routes use [BackendSetup.cs](../../VoiceInput.Core/BackendSetup.cs) and place private dependencies under
 `.runtime` in the checkout. Do not create the directory manually: it needs
 an ownership marker for safe removal. Keep the dictionary in `VoiceGateway/Windows`.
 The paths below are for repairing individual downloads after setup has started.
@@ -113,8 +113,8 @@ shutdown; closing the client does not stop the backend. Restart by reopening
 the client. An old log ending with "Uvicorn running" does not prove that the
 process is still alive.
 
-Run `dotnet run --project VoiceGateway/Setup/Setup.csproj -- --start`
-for troubleshooting without the client. Do not run both at once.
+Run `dotnet run --project VoiceInput.Cli -- start` for troubleshooting.
+The [CLI](../../VoiceInput.Cli/README.md) and WinUI client reuse the same backend.
 If the service fails at startup,
 check the log for an occupied port, a missing model snapshot or CUDA failure.
 The backend binds `0.0.0.0:8765` for laptop clients, but Windows Firewall

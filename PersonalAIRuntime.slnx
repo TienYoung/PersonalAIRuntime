@@ -4,6 +4,9 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="VoiceInput.Core/VoiceInput.Core.csproj" />
+  <Project Path="VoiceInput.Cli/VoiceInput.Cli.csproj" />
+  <Project Path="VoiceInput.Tests/VoiceInput.Tests.csproj" />
   <Project Path="VoiceInput/VoiceInput.csproj" Id="e91b96cc-6009-407d-892f-99d9e79ffc8c">
     <Platform Solution="*|ARM64" Project="ARM64" />
     <Platform Solution="*|x64" Project="x64" />

@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 
 namespace VoiceInput;
 
-internal sealed class BackendSetup
+public sealed class BackendSetup
 {
     private const string UvVersion = "0.13.13";
     private const string UvHash = "B656D0FEE47BFAC6D2656743C74131B248AAADCFA7359FA0B0C05B07D8ED576A";
@@ -14,13 +14,13 @@ internal sealed class BackendSetup
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PersonalAIRuntime");
     private readonly string? development = BackendControl.FindDevelopmentBackend();
     internal string Folder => development ?? Path.Combine(Installed, "VoiceGateway");
-    internal string Root => Path.Combine(development == null ? Installed : Path.GetFullPath(Path.Combine(Folder, "../..")), ".runtime");
+    public string Root => Path.Combine(development == null ? Installed : Path.GetFullPath(Path.Combine(Folder, "../..")), ".runtime");
     private const string Owner = "VoiceInput runtime v1";
     private string Ownership => Path.Combine(Root, ".voiceinput");
     private string Marker => Path.Combine(Root, ".prepared");
     private string Python => Path.Combine(Root, ".venv", "Scripts", "python.exe");
     internal string PythonWindow => Path.Combine(Root, ".venv", "Scripts", "pythonw.exe");
-    internal bool HasRuntime => Directory.Exists(Root);
+    public bool HasRuntime => Directory.Exists(Root);
 
     private FileStream AcquireLock()
     {
@@ -36,7 +36,7 @@ internal sealed class BackendSetup
             throw new InvalidOperationException($"Unrecognized runtime directory. Check {Root} manually.");
     }
 
-    internal void Remove()
+    public void Remove()
     {
         using var guard = AcquireLock();
         if (BackendControl.IsRunning()) throw new InvalidOperationException("Stop the backend before removal.");
@@ -73,7 +73,7 @@ internal sealed class BackendSetup
         env.Remove("VIRTUAL_ENV");
     }
 
-    internal bool Prepared()
+    public bool Prepared()
     {
         if (!HasRuntime) return false;
         CheckOwner();
@@ -90,7 +90,7 @@ internal sealed class BackendSetup
         });
     }
 
-    internal async Task InstallAsync(IProgress<string> progress, CancellationToken token, bool offline = false)
+    public async Task InstallAsync(IProgress<string> progress, CancellationToken token, bool offline = false)
     {
         if (!OperatingSystem.IsWindows() || System.Runtime.InteropServices.RuntimeInformation.OSArchitecture
                 != System.Runtime.InteropServices.Architecture.X64)

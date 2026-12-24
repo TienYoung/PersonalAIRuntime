@@ -62,6 +62,9 @@ apps may retain text. The app does not read other applications or conversations.
 ## Components
 
 - [VoiceInput](VoiceInput/README.md) is a packaged WinUI 3 client with native controls. It records a complete 16 kHz mono WAV, preserves the raw transcript and displays backend request activity.
+- [VoiceInput.Core](VoiceInput.Core/) contains the shared runtime, recording, HTTP and dictation logic without WinUI dependencies.
+- [VoiceInput.Cli](VoiceInput.Cli/README.md) uses the same runtime for setup, status, backend control, file transcription and microphone recording.
+- [VoiceInput.Tests](VoiceInput.Tests/) exercises the shared client logic without a GPU, microphone or running backend.
 - [VoiceGateway/Windows](VoiceGateway/Windows/README.md) runs the native Windows speech service independently after the client starts it. The desktop app uses localhost; remote clients use the Windows host's LAN address.
 
 The Windows service uses a pinned model revision from the local Hugging Face cache. The retired WPF client and WSL launcher remain available in Git history.
@@ -74,6 +77,8 @@ Run from the repository root in PowerShell with the Windows backend running:
 
 ```powershell
 dotnet build PersonalAIRuntime.slnx -c Release -p:Platform=x64
+dotnet test VoiceInput.Tests
+dotnet run --project VoiceInput.Cli -- status
 .\.runtime\.venv\Scripts\python.exe -B -m unittest discover VoiceGateway/Windows
 curl.exe --fail-with-body http://127.0.0.1:8765/health
 curl.exe --fail-with-body http://127.0.0.1:8765/activity
@@ -83,5 +88,4 @@ Check that F8 toggles recording only in Voice Input and the transcript can be pa
 
 ## Next improvements
 
-- [Refactor the Windows client in three stages](VoiceInput/README.md#planned-client-refactor): extract shared services, adopt MVVM, then expand the CLI and automated tests.
 - Validate the packaged WinUI 3 client with real dictation and remote requests before using it as the daily entry point. The upload-after-recording protocol cannot indicate that a remote user is speaking before the request arrives, and does not maintain a persistent device connection.

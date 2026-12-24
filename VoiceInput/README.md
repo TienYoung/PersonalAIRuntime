@@ -63,28 +63,20 @@ Raw neither reads nor updates history.
 upload audio, not microphone activity before upload. Remote clients do not
 need to change.
 
-## Planned client refactor
+## Client architecture
 
-The desktop client and `VoiceGateway/Setup` currently share `BackendSetup.cs`
-and `BackendControl.cs` through direct source includes. The goal is to let
-both clients and automated tests use the same behavior without opening a
-WinUI window. Implement and verify each stage separately.
+`MainPage.xaml` binds to [MainViewModel](MainViewModel.cs) using `x:Bind`.
+CommunityToolkit.Mvvm generates observable properties and commands. The page
+owns the UI timer, confirmation dialogs and window lifetime. Clipboard access
+stays in the desktop client. Closing the window cancels client operations
+and clears recent context without requesting a backend shutdown.
 
-1. **Extract `VoiceInput.Core`.** Move setup, backend lifecycle, HTTP calls,
-   recording and dictation session state (including recent context) into a
-   class library with no WinUI dependency. Replace the source includes with
-   project references from both clients. Keep `setup.ps1` working.
-2. **Adopt MVVM in `VoiceInput`.** Use `CommunityToolkit.Mvvm` for observable
-   state and asynchronous commands in `MainViewModel`. Bind the existing
-   XAML controls to it. Keep window events, dialogs and clipboard integration
-   in the desktop client. Preserve the layout, F8 behavior and all three modes.
-3. **Expand the CLI and tests.** Evolve `VoiceGateway/Setup` into
-   `VoiceInput.Cli` with setup, status, start, stop, runtime removal, file
-   transcription and recording commands. Retain offline setup and removal
-   safeguards. Add `VoiceInput.Tests` for state transitions, cancellation,
-   context expiry and error recovery without a GPU or microphone.
+[VoiceInput.Core](../VoiceInput.Core/) owns the runtime setup, process control,
+HTTP requests and recording session shared with the [CLI](../VoiceInput.Cli/README.md).
+The recording command accepts a second invocation to stop the microphone.
+The session prevents a second recording during transcription.
 
-Keep the Python backend, HTTP contract, models and `.runtime` layout unchanged.
-Verify both clients against the same backend. Check microphone recording,
-clipboard output, UI thread updates and closing the window during an operation.
-Closing the window must leave the backend available to other devices.
+Run `dotnet test VoiceInput.Tests` from the repository root. For a desktop
+check, start and stop with F8, verify the status and copied text in all modes,
+switch between original and edited results, then close during a recording
+and check `dotnet run --project VoiceInput.Cli -- status`.
