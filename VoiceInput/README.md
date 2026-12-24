@@ -8,6 +8,9 @@ solution and backend in the same repository. Closing the window leaves the
 backend running for other devices; use **Stop backend** to shut it down.
 There is no tray icon or logon autostart.
 
+For a fresh checkout, follow the [setup and command-line launch steps](../README.md#first-run-on-a-new-windows-pc).
+For IDE development, install [Visual Studio 2026](https://visualstudio.microsoft.com/downloads/)
+with WinUI application development support and the Windows 11 SDK.
 Open the solution in Visual Studio and select the **VoiceInput (Package)**
 launch profile, or build it from the repository root:
 
@@ -23,9 +26,25 @@ sign an MSIX with a certificate whose subject matches the manifest Publisher
 (`CN=VoiceInput Development`). Trust that certificate on the installation
 machine. Keep the private key and any exported `.pfx` outside Git. The Windows
 App SDK and .NET runtime dependencies must be available on the target machine.
-The native Python/CUDA backend is a separate installation. The relative path
-lookup is intended for running from this development repository; an installed
-client would need a different way to locate the backend.
+
+## First launch setup
+
+The x64 package includes a `Backend` folder with Python sources, a starter
+dictionary, `pyproject.toml` and `uv.lock`. An installed client copies them to
+`%LOCALAPPDATA%\PersonalAIRuntime\VoiceGateway` after confirmation. A checkout
+uses `VoiceGateway/Windows` directly. A running backend is reused. Stop it
+and reopen the client after updates to pick up changed scripts.
+
+Choose **Set up** to download the pinned uv binary, create the virtual
+environment and run `prepare.py`. The installer verifies the uv and llama.cpp
+ZIP hashes, reuses available model caches and leaves personal aliases alone.
+Setup requires internet access and an NVIDIA driver supporting CUDA 13.5.
+It does not install drivers, certificates or firewall rules. If interrupted,
+reopen the app and retry. For runtime failures inspect `server.log` in the
+backend directory. Keep a separate backup of `dictionary.local.json`.
+Model caches can remain after uninstall.
+
+## Dictation
 
 With Voice Input focused, press **F8** or click the recording button to start
 and again to stop. The transcript is copied to the clipboard for manual paste.
@@ -33,6 +52,11 @@ Select **Raw**, **Clean** (default on launch), or **Polish** before recording.
 Clean and Polish use the optional local editor. The status indicates when the
 original is returned instead. When the two differ, **Show original** changes
 the view; **Copy** copies the displayed version. Check edits before use.
+The client sends up to the last 200 UTF-16 code units from each of three
+recent Clean or Polish results to localhost, including raw fallbacks. Entries
+expire after five minutes or when the window closes. **Clear context** drops
+the history, leaving the displayed transcript and clipboard unchanged.
+Raw neither reads nor updates history.
 **Other devices** reports requests after remote clients
 upload audio, not microphone activity before upload. Remote clients do not
 need to change.

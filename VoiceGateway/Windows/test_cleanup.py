@@ -21,12 +21,58 @@ class CleanupTest(unittest.TestCase):
         self.assertEqual(cleanup.normalize("Open Code, Open Codec", {"Open Code": "OpenCode"}),
                          "OpenCode, Open Codec")
 
+    def test_explicit_variant_and_longer_identity_alias(self):
+        short = "\u62c9\u9a6c"
+        name = short + "\u5c14"
+        terms = {short: "llama.cpp", name: name, "l" + short: "llama.cpp"}
+        self.assertEqual(cleanup.normalize("l" + short, terms), "llama.cpp")
+        self.assertEqual(cleanup.normalize(name, terms), name)
+        self.assertEqual(cleanup.normalize("xl" + short, terms), "xl" + short)
+
     def test_reject_changes(self):
         for source, output in [
             ("ID 0012", "ID 12"), ("Use C++", "Use C"), ("v1.23", "v12.3"),
             ("\u4e0d\u9700\u8981", "\u9700\u8981"), ("yes", ""),
         ]:
             self.assertFalse(cleanup.valid(source, output))
+
+    def test_context_only_selects_an_existing_candidate(self):
+        editor = cleanup.Editor()
+        def answer(text):
+            return {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
+        with patch.object(editor, "request", side_effect=[answer("SAME"), answer("DIFFERENT"), answer("Invented")]) as ask:
+            self.assertEqual(editor.resolve("Tableless", "Earlier Typeless", {}), "Typeless")
+            self.assertEqual(editor.resolve("Tableless", "Earlier Typeless", {}), "Tableless")
+            self.assertEqual(editor.resolve("Tableless", "Earlier Typeless", {}), "Tableless")
+            self.assertEqual(editor.resolve("Code 0012", "Code 1254", {}), "Code 0012")
+            self.assertEqual(editor.resolve("Tableless", "", {}), "Tableless")
+            self.assertEqual(ask.call_count, 3)
+
+    def test_history_stays_out_of_rewrite(self):
+        editor = cleanup.Editor()
+        editor.process = Mock()
+        editor.process.poll.return_value = None
+        results = [{"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
+                   for text in ("SAME", "Typeless")]
+        with patch.object(cleanup, "TERMS") as terms, \
+             patch.object(editor, "request", side_effect=results) as ask:
+            terms.exists.return_value = False
+            self.assertEqual(editor.edit("Tableless", "clean", "Private topic: Typeless"), "Typeless")
+            self.assertNotIn("Private topic", str(ask.call_args))
+
+    def test_context_is_per_request(self):
+        server.app.state.model = object()
+        client = TestClient(server.app)
+        with patch.object(server, "decode", return_value=[1]), patch.object(server, "transcribe", return_value="abc"), \
+             patch.object(server.editor, "edit", return_value="abc") as edit:
+            for context in ("Prior speech", "", "x" * 603):
+                r = client.post("/inference", files={"file": ("test.wav", b"wav")},
+                                data={"mode": "clean", "context": context})
+                if len(context) > 602:
+                    self.assertEqual(r.status_code, 422)
+                else:
+                    edit.assert_called_with("abc", "clean", context)
+                    self.assertNotIn("context", r.json())
 
     def test_timeout_and_truncation(self):
         editor = cleanup.Editor()

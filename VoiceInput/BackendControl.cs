@@ -25,31 +25,30 @@ internal static class BackendControl
         return true;
     }
 
-    internal static void Start()
+    internal static string? FindDevelopmentBackend()
     {
-        if (IsRunning()) return; // The model may still be warming up.
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory != null)
         {
             var backend = Path.Combine(directory.FullName, "VoiceGateway", "Windows");
-            var script = Path.Combine(backend, "run.py");
-            var python = Path.Combine(backend, ".venv", "Scripts", "pythonw.exe");
-            if (File.Exists(script) && File.Exists(python))
-            {
-                using var process = Process.Start(new ProcessStartInfo(python)
-                {
-                    ArgumentList = { "-B", script },
-                    WorkingDirectory = backend,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                });
-                if (process is null) throw new InvalidOperationException("Could not start the speech backend.");
-                return;
-            }
+            if (File.Exists(Path.Combine(directory.FullName, "PersonalAIRuntime.slnx")) &&
+                File.Exists(Path.Combine(backend, "run.py"))) return backend;
             directory = directory.Parent;
         }
-        throw new FileNotFoundException(
-            "Backend not found beside the development project. Run uv sync --project VoiceGateway/Windows --locked.");
+        return null;
+    }
+
+    internal static void Start(string backend)
+    {
+        if (IsRunning()) return;
+        using var process = Process.Start(new ProcessStartInfo(Path.Combine(backend, ".venv", "Scripts", "pythonw.exe"))
+        {
+            ArgumentList = { "-B", Path.Combine(backend, "run.py") },
+            WorkingDirectory = backend,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        });
+        if (process is null) throw new InvalidOperationException("Could not start the speech backend.");
     }
 
     internal static bool Stop()

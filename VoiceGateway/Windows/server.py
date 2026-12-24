@@ -112,7 +112,8 @@ def activity():
 @app.post("/audio/transcriptions")
 def recognize(request: Request, file: UploadFile = File(...), language: Optional[str] = Form(None),
               response_format: str = Form("json"),
-              mode: Literal["raw", "clean", "polish"] = Form("raw")):
+              mode: Literal["raw", "clean", "polish"] = Form("raw"),
+              context: str = Form("", max_length=602)):
     # Ignore client model names. Only the preloaded model is served.
     global ACTIVE, REMOTE_ACTIVE, LAST_REMOTE
     remote = request.client is not None and request.client.host not in ("127.0.0.1", "::1")
@@ -133,7 +134,7 @@ def recognize(request: Request, file: UploadFile = File(...), language: Optional
             applied = "raw"
             edit_start = time.perf_counter()
             if mode != "raw" and raw:
-                edited = editor.edit(raw, mode)
+                edited = editor.edit(raw, mode, context)
                 if edited:
                     text, applied = edited, mode
             edit_ms = (time.perf_counter() - edit_start) * 1000

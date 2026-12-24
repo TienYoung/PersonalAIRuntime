@@ -2,19 +2,30 @@
 
 The Windows backend runs Qwen3-ASR-1.7B independently after the desktop
 client starts it. It uses `server.py` in this directory, listens on TCP 8765,
-and keeps one GPU model loaded while the desktop window is closed.
+and keeps the loaded models running while the desktop window is closed.
 
-## Install
+## Install or repair
+
+Follow the [new PC checklist](../../README.md#first-run-on-a-new-windows-pc).
+For automated backend setup only, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -BackendOnly`
+from the repository root. Stop the backend before repairing an existing installation.
+The steps below are the manual alternative. Weight downloads use the Hugging
+Face cache (normally `%USERPROFILE%\.cache\huggingface\hub`). Run all steps
+as the same Windows user who will launch the client.
+
+### Speech recognition
 
 From the repository root in PowerShell, with [uv](https://docs.astral.sh/uv/)
 and an NVIDIA driver compatible with CUDA 12.8 installed:
 
 ```powershell
-uv sync --project VoiceGateway/Windows --locked
+uv sync --project VoiceGateway/Windows --locked --python 3.12
 uv run --project VoiceGateway/Windows --locked hf download Qwen/Qwen3-ASR-1.7B --revision 7278e1e70fe206f11671096ffdd38061171dd6e5
 ```
 
 The locked environment includes CUDA-enabled PyTorch and a bundled FFmpeg.
+The [Qwen3-ASR-1.7B files](https://huggingface.co/Qwen/Qwen3-ASR-1.7B/tree/7278e1e70fe206f11671096ffdd38061171dd6e5)
+must be cached at the specified revision.
 The pinned model revision is cached separately. Launching the WinUI client
 starts the backend with `pythonw.exe` if it is not already running. There is
 no logon task. `/health` becomes reachable after model warmup; before opening
@@ -22,15 +33,22 @@ the client after a reboot, other devices cannot use the backend.
 
 ## Optional GPU text editor
 
-Install the Windows x64 CUDA 13.5 build and matching runtime from
-[llama.cpp b13681](https://github.com/ggml-org/llama.cpp/releases/tag/b13681)
-into `%LOCALAPPDATA%\PersonalAIRuntime\llama-b13681`. Use a compatible
-NVIDIA driver. Download the text weights once:
+Download **both** Windows x64 CUDA 13.5 archives from llama.cpp b13681:
+
+- [llama-server and libraries](https://github.com/ggml-org/llama.cpp/releases/download/b13681/llama-b13681-bin-win-cuda-13.5-x64.zip)
+- [CUDA runtime and cuBLAS](https://github.com/ggml-org/llama.cpp/releases/download/b13681/cudart-llama-bin-win-cuda-13.5-x64.zip)
+
+Compare `Get-FileHash` SHA-256 values with [prepare.py](prepare.py).
+Extract both archives directly into `%LOCALAPPDATA%\PersonalAIRuntime\llama-b13681`.
+`llama-server.exe` and `cudart64_13.dll` must be side by side. If setup
+reports an incomplete installation, move that directory aside and rerun setup.
+Download the [Qwen3.5-4B Q4_K_M weights](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/e87f176479d0855a907a41277aca2f8ee7a09523) once:
 
 ```powershell
 uv run --project VoiceGateway/Windows --locked hf download unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf --revision e87f176479d0855a907a41277aca2f8ee7a09523
 ```
 
+Check the installed files with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -BackendOnly -Offline`.
 Restart the backend. `/health` reports `editor: true` when the local worker
 is running. The backend starts one llama-server on a dynamic loopback port
 after ASR warmup and stops it on graceful shutdown. Both models stay loaded.
@@ -45,14 +63,39 @@ text. Editing shares the request lock and adds latency for queued clients.
 The local model can still make mistakes; safeguards check selected tokens,
 not semantic equivalence. Requests and editor output are not logged.
 
-For personal terminology, create `VoiceGateway/Windows/dictionary.local.json`
+### Personal dictionary
+
+Setup copies [the starter dictionary](dictionary.example.json) to `VoiceGateway/Windows/dictionary.local.json`
+on first use. For manual setup create that file
 as a UTF-8 JSON object, for example `{"Open Code":"OpenCode","Git Hub":"GitHub"}`.
 Use unambiguous, case-sensitive aliases. The editor reads it on each edited
 request, applies the longest matching alias first and normalizes selected
-spoken digit sequences. These aliases never enter the ASR prompt. Raw mode
+spoken digit sequences. There is no phonetic or fuzzy matching. ASCII letters,
+digits and underscores block matches at either edge; adjacent Chinese characters
+do not. To protect a longer word containing an alias, map the whole word to
+itself. Add separate entries for alternate spellings. Test changes in Clean
+or Polish; if validation fails, the original ASR text is returned.
+These aliases never enter the ASR prompt. Raw mode
 skips all editing. The legacy technical ASR prompt can leak into transcripts
 on silent audio; it is now off for all modes. Set `VOICE_ASR_CONTEXT=1` to
 test it again. Exact digital silence bypasses recognition entirely.
+
+### Recent context
+
+Edited requests may include a `context` form field (up to 602 characters).
+The server keeps no cross-request transcript history. Existing callers
+can omit it. Do not send sensitive context over the unencrypted LAN API.
+The editor looks for a similar spelling of a previously mentioned technical
+term. If there is a single candidate, the model checks whether the current
+utterance refers to it. Only that substitution can pass to the normal editor;
+the prior text is excluded from the rewrite prompt.
+
+For aliases with very different pronunciations, add an optional nested mapping
+such as `"$context": {"cue tool": "QTool"}` to the local dictionary. It only
+applies when the target appears in recent context and the model agrees.
+Ordinary aliases run first, so protect ambiguous words from shorter matches
+with an identity mapping. Decisions are approximate; use **Show original**
+to check corrections.
 
 ## Operation
 

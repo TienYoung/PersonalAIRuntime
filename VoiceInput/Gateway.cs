@@ -13,7 +13,8 @@ internal sealed class Gateway
         BaseAddress = new Uri("http://127.0.0.1:8765/"),
         Timeout = TimeSpan.FromSeconds(90)
     };
-    private record Health(bool Ready, string Model);
+    private record Health(bool Ready, string Model, bool Editor);
+    internal bool EditorReady { get; private set; }
     internal record Transcript(string Text, string? Mode,
         [property: System.Text.Json.Serialization.JsonPropertyName("raw_text")] string? RawText);
     internal record Activity(bool Active, bool RemoteActive, bool RemoteRecent);
@@ -23,8 +24,9 @@ internal sealed class Gateway
         using var timeout = new CancellationTokenSource(1500);
         try
         {
-            return await http.GetFromJsonAsync<Health>("health", timeout.Token)
-                is { Ready: true, Model: "Qwen/Qwen3-ASR-1.7B" };
+            var health = await http.GetFromJsonAsync<Health>("health", timeout.Token);
+            EditorReady = health?.Editor == true;
+            return health is { Ready: true, Model: "Qwen/Qwen3-ASR-1.7B" };
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {
@@ -32,12 +34,14 @@ internal sealed class Gateway
         }
     }
 
-    public async Task<Transcript> Recognize(byte[] wav, string mode)
+    public async Task<Transcript> Recognize(byte[] wav, string mode, string context)
     {
         using var body = new MultipartFormDataContent();
         body.Add(new ByteArrayContent(wav), "file", "speech.wav");
         body.Add(new StringContent("zh"), "language");
         body.Add(new StringContent(mode), "mode");
+        if (mode != "raw" && context.Length > 0)
+            body.Add(new StringContent(context), "context");
         using var response = await http.PostAsync("v1/audio/transcriptions", body);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<Transcript>()

@@ -7,10 +7,15 @@ namespace VoiceInput;
 public sealed partial class MainPage : Page
 {
     private readonly Gateway gateway = new();
+    private readonly BackendSetup setup = new();
+    private readonly CancellationTokenSource lifetime = new();
+    private bool installing;
+    private long? warmupStarted;
     private readonly DispatcherQueueTimer refreshTimer;
     private Recorder? recorder;
     private string lastText = "";
     private string originalText = "";
+    private readonly Queue<(long Time, string Text)> history = new();
     private bool online, busy, polling, closed, stopping, stoppedByUser;
     private string? startupError;
 
@@ -27,6 +32,8 @@ public sealed partial class MainPage : Page
         window.Closed += (_, _) =>
         {
             closed = true;
+            lifetime.Cancel();
+            history.Clear();
             refreshTimer.Stop();
             recorder?.Stop();
             _ = gateway.Close();
@@ -39,7 +46,11 @@ public sealed partial class MainPage : Page
     {
         try
         {
-            if (!await gateway.Ready() && !closed) BackendControl.Start();
+            if (!await gateway.Ready() && !closed && !BackendControl.IsRunning())
+            {
+                if (setup.Prepared()) StartBackend();
+                else startupError = "Set up local speech and editing models to begin.";
+            }
         }
         catch (Exception error)
         {
@@ -48,7 +59,68 @@ public sealed partial class MainPage : Page
         if (!closed) await RefreshAsync();
     }
 
-    private void Refresh(object? sender, object args) => _ = RefreshAsync();
+    private void Refresh(object? sender, object args)
+    {
+        ExpireContext();
+        _ = RefreshAsync();
+    }
+
+    private void StartBackend()
+    {
+        startupError = null;
+        warmupStarted = Environment.TickCount64;
+        BackendControl.Start(setup.Folder);
+    }
+
+    private async Task SetupAsync()
+    {
+        if (closed || installing || online) return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Set up local voice input?",
+            Content = "Download uv, Python, GPU libraries, llama.cpp and both Qwen models from GitHub, Python package indexes, PyTorch and Hugging Face. This can use several GB of data and disk space. An NVIDIA driver supporting CUDA 13.5 is required. Keep this window open until setup finishes.",
+            PrimaryButtonText = "Download and set up", CloseButtonText = "Cancel"
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary || closed || online) return;
+        installing = true;
+        UpdateRecordButton();
+        try
+        {
+            var progress = new Progress<string>(message =>
+            {
+                if (!closed && installing) ServiceStatus.Text = startupError = message;
+            });
+            await setup.InstallAsync(progress, lifetime.Token);
+            if (!closed) StartBackend();
+        }
+        catch (Exception error)
+        {
+            if (!closed) startupError = error.Message;
+        }
+        finally
+        {
+            installing = false;
+            if (!closed)
+            {
+                await RefreshAsync();
+            }
+        }
+    }
+
+    private void ExpireContext()
+    {
+        while (history.TryPeek(out var entry) && Environment.TickCount64 - entry.Time >= 300_000)
+            history.Dequeue();
+        ClearContext.IsEnabled = history.Count > 0 && !busy;
+    }
+
+    private void ClearContext_Click(object sender, RoutedEventArgs args)
+    {
+        history.Clear();
+        ClearContext.IsEnabled = false;
+        CaptureStatus.Text = "Dictation context cleared.";
+    }
 
     private async Task RefreshAsync()
     {
@@ -59,7 +131,15 @@ public sealed partial class MainPage : Page
             online = await gateway.Ready();
             if (closed) return;
             if (!online && stopping) stopping = false;
-            ServiceStatus.Text = online ? "Qwen3-ASR is ready"
+            if (online) warmupStarted = null;
+            if (!online && !installing && warmupStarted is long start &&
+                Environment.TickCount64 - start > 5000 && !BackendControl.IsRunning())
+            {
+                warmupStarted = null;
+                startupError = "Startup failed. Check server.log or retry setup.";
+            }
+            ServiceStatus.Text = online ? (gateway.EditorReady ? "Speech and editing ready"
+                : "Speech only. Stop backend to repair editing.")
                 : startupError ?? (stoppedByUser ? "Backend stopped. Reopen the client to start it."
                                                 : "Backend starting or warming up...");
             if (online)
@@ -84,14 +164,24 @@ public sealed partial class MainPage : Page
     {
         RecordButton.IsEnabled = recorder != null || online && !busy;
         Mode.IsEnabled = recorder is null && !busy;
+        ExpireContext();
         RecordButton.Content = recorder != null ? "Stop recording" : busy ? "Transcribing..." : "Start recording";
-        StopBackendButton.IsEnabled = online && BackendControl.IsRunning()
-                                      && recorder is null && !busy && !stopping;
+        bool needsSetup = !online && startupError != null;
+        StopBackendButton.Content = needsSetup ? (installing ? "Setting up..." : "Set up") : "Stop backend";
+        ToolTipService.SetToolTip(StopBackendButton, needsSetup
+            ? "Install or repair local models" : "Stop the speech service for all devices");
+        StopBackendButton.IsEnabled = (needsSetup || online && BackendControl.IsRunning())
+                                      && recorder is null && !busy && !stopping && !installing;
     }
 
     private async void StopBackend_Click(object sender, RoutedEventArgs args)
     {
         if (closed || stopping || recorder != null || busy) return;
+        if (!online)
+        {
+            await SetupAsync();
+            return;
+        }
         stopping = true;
         UpdateRecordButton();
         bool signaled = false;
@@ -107,6 +197,7 @@ public sealed partial class MainPage : Page
             {
                 signaled = true;
                 stoppedByUser = true;
+                if (!gateway.EditorReady) startupError = "Set up the missing editor or check server.log.";
                 ServiceStatus.Text = "Stopping backend...";
             }
             else ServiceStatus.Text = "Backend is no longer running.";
@@ -139,10 +230,18 @@ public sealed partial class MainPage : Page
             UpdateRecordButton();
             CaptureStatus.Text = "Transcribing your audio...";
             var mode = Mode.SelectedIndex switch { 0 => "raw", 2 => "polish", _ => "clean" };
-            var result = await gateway.Recognize(wav, mode);
+            var context = mode == "raw" ? "" : string.Join("\n", history.Select(entry => entry.Text));
+            var result = await gateway.Recognize(wav, mode, context);
             var text = result.Text;
             if (closed) return;
             if (text.Length == 0) { CaptureStatus.Text = "No speech recognized."; return; }
+            if (mode != "raw")
+            {
+                if (history.Count == 3) history.Dequeue();
+                int start = Math.Max(0, text.Length - 200);
+                if (char.IsLowSurrogate(text[start])) start++;
+                history.Enqueue((Environment.TickCount64, text[start..]));
+            }
             lastText = text;
             originalText = result.RawText ?? text;
             Original.IsChecked = false;
