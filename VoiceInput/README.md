@@ -2,8 +2,11 @@
 
 `PersonalAIRuntime.slnx` contains the `VoiceInput` packaged WinUI 3 project.
 The client uses native WinUI controls and the Windows backend at
-`127.0.0.1:8765`. It does not install, start or stop the Python backend.
-Closing the window exits the client; there is no tray icon.
+`127.0.0.1:8765`. In this local development layout, it starts the backend
+with `VoiceGateway/Windows/.venv/Scripts/pythonw.exe` if needed. Keep the
+solution and backend in the same repository. Closing the window leaves the
+backend running for other devices; use **Stop backend** to shut it down.
+There is no tray icon or logon autostart.
 
 Open the solution in Visual Studio and select the **VoiceInput (Package)**
 launch profile, or build it from the repository root:
@@ -20,7 +23,9 @@ sign an MSIX with a certificate whose subject matches the manifest Publisher
 (`CN=VoiceInput Development`). Trust that certificate on the installation
 machine. Keep the private key and any exported `.pfx` outside Git. The Windows
 App SDK and .NET runtime dependencies must be available on the target machine.
-The native Python/CUDA backend is a separate installation.
+The native Python/CUDA backend is a separate installation. The relative path
+lookup is intended for running from this development repository; an installed
+client would need a different way to locate the backend.
 
 Press **Ctrl+Alt+Space** to start recording and again to stop; text is pasted
 into the original window when possible. The button records and copies to the

@@ -12,6 +12,8 @@
             <TextBlock Text="Speech service" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock x:Name="ServiceStatus" Text="Checking local model..."
                        TextWrapping="Wrap" />
+            <Button x:Name="StopBackendButton" Content="Stop backend"
+                    Click="StopBackend_Click" IsEnabled="False" />
 
             <TextBlock Text="Other devices" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock x:Name="RemoteStatus" Text="No recent requests"

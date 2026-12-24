@@ -1,8 +1,8 @@
 # Native Windows speech backend
 
-The Windows backend runs Qwen3-ASR-1.7B independently of the desktop client.
-It uses `server.py` in this directory, listens on TCP 8765, and keeps one
-GPU model loaded and warm while the desktop window is closed.
+The Windows backend runs Qwen3-ASR-1.7B independently after the desktop
+client starts it. It uses `server.py` in this directory, listens on TCP 8765,
+and keeps one GPU model loaded while the desktop window is closed.
 
 ## Install
 
@@ -12,35 +12,23 @@ and an NVIDIA driver compatible with CUDA 12.8 installed:
 ```powershell
 uv sync --project VoiceGateway/Windows --locked
 uv run --project VoiceGateway/Windows --locked hf download Qwen/Qwen3-ASR-1.7B --revision 7278e1e70fe206f11671096ffdd38061171dd6e5
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File VoiceGateway/Windows/Install-Startup.ps1
 ```
 
 The locked environment includes CUDA-enabled PyTorch and a bundled FFmpeg.
-The pinned model revision is cached separately. The task runs as the current
-user at logon, even when the desktop client is closed. Startup is offline
-and `/health` becomes reachable after model warmup. Logging off stops the
-user task; for unattended service before logon, a different deployment
-would be needed.
+The pinned model revision is cached separately. Launching the WinUI client
+starts the backend with `pythonw.exe` if it is not already running. There is
+no logon task. `/health` becomes reachable after model warmup; before opening
+the client after a reboot, other devices cannot use the backend.
 
-The scheduled task is named **Voice Input Speech Backend**. It runs with
-`pythonw.exe` (no console window) and uses one
-Uvicorn worker and writes startup errors to `VoiceGateway/Windows/server.log`
-(ignored by Git). No audio or transcript bodies are logged. To stop or
-restart it:
-
-```powershell
-Stop-ScheduledTask -TaskName 'Voice Input Speech Backend'
-Start-ScheduledTask -TaskName 'Voice Input Speech Backend'
-Get-Content VoiceGateway/Windows/server.log -Tail 40
-```
-
-The task is configured to run on battery power, without an execution time
-limit. If the desktop reports that the backend is offline, check the task
-state first. An old log ending with "Uvicorn running" does not prove that
-the process is still alive.
+The backend uses one Uvicorn worker and writes startup errors to
+`VoiceGateway/Windows/server.log` (ignored by Git). No audio or transcript
+bodies are logged. **Stop backend** in the client requests a graceful
+shutdown; closing the client does not stop the backend. Restart by reopening
+the client. An old log ending with "Uvicorn running" does not prove that the
+process is still alive.
 
 Run `uv run --project VoiceGateway/Windows --locked python VoiceGateway/Windows/run.py`
-for troubleshooting without registering the task. Do not run both at once.
+for troubleshooting without the client. Do not run both at once.
 If the service fails at startup,
 check the log for an occupied port, a missing model snapshot or CUDA failure.
 The backend binds `0.0.0.0:8765` for laptop clients, but Windows Firewall
@@ -65,7 +53,7 @@ endpoint at `http://<desktop-ip>:8765/v1/audio/transcriptions`.
 
 ## Verify
 
-With the task running, from the repository root:
+With the backend running, from the repository root:
 
 ```powershell
 curl.exe --fail-with-body http://127.0.0.1:8765/health
@@ -74,13 +62,10 @@ curl.exe --fail-with-body -F "file=@$audio" -F 'language=zh' http://127.0.0.1:87
 ```
 
 Test a WAV and an M4A, then close the desktop client and retry `/health`
-and the laptop request. If the task fails after logon, inspect its state
-with `Get-ScheduledTask -TaskName 'Voice Input Speech Backend'` and the log.
+and the laptop request. If startup fails, inspect `server.log`.
 `GET /activity` reports whether any transcription request is in progress and
 whether a remote request arrived in the past 30 seconds. It contains no audio,
 transcripts or client IP addresses. Voxtype does not need to change.
-To remove autostart, stop the task and run
-`Unregister-ScheduledTask -TaskName 'Voice Input Speech Backend' -Confirm:$false`.
 
 On Windows, FFmpeg decodes from a temporary file so it can seek in audio
 containers such as M4A; the file is removed after decoding.

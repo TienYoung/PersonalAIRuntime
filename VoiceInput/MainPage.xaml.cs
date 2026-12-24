@@ -15,7 +15,8 @@ public sealed partial class MainPage : Page
     private nint handle;
     private Recorder? recorder;
     private string lastText = "";
-    private bool online, busy, polling, closed, hotkeyRegistered, subclassed;
+    private bool online, busy, polling, closed, hotkeyRegistered, subclassed, stopping, stoppedByUser;
+    private string? startupError;
 
     private delegate nint WindowProcedure(nint hwnd, uint message, nint wParam, nint lParam,
                                             nuint id, nuint data);
@@ -56,7 +57,20 @@ public sealed partial class MainPage : Page
             _ = gateway.Close();
         };
         refreshTimer.Start();
-        _ = RefreshAsync();
+        _ = EnsureBackendAsync();
+    }
+
+    private async Task EnsureBackendAsync()
+    {
+        try
+        {
+            if (!await gateway.Ready() && !closed) BackendControl.Start();
+        }
+        catch (Exception error)
+        {
+            if (!closed) startupError = error.Message;
+        }
+        if (!closed) await RefreshAsync();
     }
 
     private nint WindowMessage(nint hwnd, uint message, nint wParam, nint lParam,
@@ -81,7 +95,10 @@ public sealed partial class MainPage : Page
         {
             online = await gateway.Ready();
             if (closed) return;
-            ServiceStatus.Text = online ? "Qwen3-ASR is ready" : "Backend offline or warming up";
+            if (!online && stopping) stopping = false;
+            ServiceStatus.Text = online ? "Qwen3-ASR is ready"
+                : startupError ?? (stoppedByUser ? "Backend stopped. Reopen the client to start it."
+                                                : "Backend starting or warming up...");
             if (online)
             {
                 var activity = await gateway.GetActivity();
@@ -104,6 +121,38 @@ public sealed partial class MainPage : Page
     {
         RecordButton.IsEnabled = recorder != null || online && !busy;
         RecordButton.Content = recorder != null ? "Stop recording" : busy ? "Transcribing..." : "Start recording";
+        StopBackendButton.IsEnabled = online && BackendControl.IsRunning()
+                                      && recorder is null && !busy && !stopping;
+    }
+
+    private async void StopBackend_Click(object sender, RoutedEventArgs args)
+    {
+        if (closed || stopping || recorder != null || busy) return;
+        stopping = true;
+        UpdateRecordButton();
+        bool signaled = false;
+        try
+        {
+            if (await gateway.GetActivity() is { Active: true })
+            {
+                ServiceStatus.Text = "A transcription is in progress. Try again afterward.";
+                return;
+            }
+            if (closed) return;
+            if (BackendControl.Stop())
+            {
+                signaled = true;
+                stoppedByUser = true;
+                ServiceStatus.Text = "Stopping backend...";
+            }
+            else ServiceStatus.Text = "Backend is no longer running.";
+        }
+        catch (Exception error) { if (!closed) ServiceStatus.Text = "Could not stop backend: " + error.Message; }
+        finally
+        {
+            if (!signaled) stopping = false;
+            if (!closed) UpdateRecordButton();
+        }
     }
 
     private void Record_Click(object sender, RoutedEventArgs args) => _ = ToggleAsync(0);
