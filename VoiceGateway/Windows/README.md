@@ -20,6 +20,42 @@ starts the backend with `pythonw.exe` if it is not already running. There is
 no logon task. `/health` becomes reachable after model warmup; before opening
 the client after a reboot, other devices cannot use the backend.
 
+## Optional GPU text editor
+
+Install the Windows x64 CUDA 13.5 build and matching runtime from
+[llama.cpp b13681](https://github.com/ggml-org/llama.cpp/releases/tag/b13681)
+into `%LOCALAPPDATA%\PersonalAIRuntime\llama-b13681`. Use a compatible
+NVIDIA driver. Download the text weights once:
+
+```powershell
+uv run --project VoiceGateway/Windows --locked hf download unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf --revision e87f176479d0855a907a41277aca2f8ee7a09523
+```
+
+Restart the backend. `/health` reports `editor: true` when the local worker
+is running. The backend starts one llama-server on a dynamic loopback port
+after ASR warmup and stops it on graceful shutdown. Both models stay loaded.
+Override `VOICE_LLAMA_SERVER`, `VOICE_GGUF` (absolute file paths) or
+`VOICE_GPU_LAYERS` (default `all`) before startup to test another configuration.
+If the editor cannot start, speech recognition remains available.
+
+Multipart `mode` defaults to `raw` for existing clients. `clean` and `polish`
+return `text`, `raw_text` and the applied `mode` in JSON. Plain text returns
+only `text`. Unavailable, timed-out, truncated or rejected edits return raw
+text. Editing shares the request lock and adds latency for queued clients.
+The local model can still make mistakes; safeguards check selected tokens,
+not semantic equivalence. Requests and editor output are not logged.
+
+For personal terminology, create `VoiceGateway/Windows/dictionary.local.json`
+as a UTF-8 JSON object, for example `{"Open Code":"OpenCode","Git Hub":"GitHub"}`.
+Use unambiguous, case-sensitive aliases. The editor reads it on each edited
+request, applies the longest matching alias first and normalizes selected
+spoken digit sequences. These aliases never enter the ASR prompt. Raw mode
+skips all editing. The legacy technical ASR prompt can leak into transcripts
+on silent audio; it is now off for all modes. Set `VOICE_ASR_CONTEXT=1` to
+test it again. Exact digital silence bypasses recognition entirely.
+
+## Operation
+
 The backend uses one Uvicorn worker and writes startup errors to
 `VoiceGateway/Windows/server.log` (ignored by Git). No audio or transcript
 bodies are logged. **Stop backend** in the client requests a graceful

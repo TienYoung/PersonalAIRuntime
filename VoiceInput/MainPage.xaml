@@ -14,15 +14,21 @@
                         <KeyboardAccelerator Key="F8" />
                     </Button.KeyboardAccelerators>
                 </Button>
-                <TextBlock Grid.Column="1" Text="F8" VerticalAlignment="Center"
-                           TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="F8" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="Mode" SelectedIndex="1" AutomationProperties.Name="Dictation mode">
+                        <ComboBoxItem Content="Raw"/>
+                        <ComboBoxItem Content="Clean"/>
+                        <ComboBoxItem Content="Polish"/>
+                    </ComboBox>
+                </StackPanel>
                 <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="CaptureStatus"
                            Text="Ready to capture" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             </Grid>
 
             <Grid Grid.Row="1" RowDefinitions="Auto,*" ColumnDefinitions="*,Auto" RowSpacing="4">
-                <TextBlock x:Name="TranscriptLabel" Text="Last transcript" TextWrapping="Wrap"
-                           VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <CheckBox x:Name="Original" Content="Show original" IsEnabled="False"
+                          Click="Original_Click"/>
                 <Button Grid.Column="1" x:Name="CopyButton" Click="Copy_Click" IsEnabled="False"
                         Style="{StaticResource SubtleButtonStyle}" AutomationProperties.Name="Copy transcript">
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -31,7 +37,7 @@
                     </StackPanel>
                 </Button>
                 <TextBox Grid.Row="1" Grid.ColumnSpan="2" x:Name="TranscriptBox"
-                         AutomationProperties.LabeledBy="{Binding ElementName=TranscriptLabel}"
+                         AutomationProperties.Name="Last transcript"
                          PlaceholderText="Your transcription will appear here."
                          IsReadOnly="True" TextWrapping="Wrap" MinHeight="88"
                          AcceptsReturn="True" ScrollViewer.VerticalScrollBarVisibility="Auto" />

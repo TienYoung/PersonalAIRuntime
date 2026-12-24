@@ -32,7 +32,7 @@ class ActivityTest(unittest.TestCase):
             return "sample transcript"
 
         # TestClient without a context manager does not run the GPU lifespan.
-        with patch.object(server, "decode", return_value=None), patch.object(server, "transcribe", side_effect=transcribe):
+        with patch.object(server, "decode", return_value=[1]), patch.object(server, "transcribe", side_effect=transcribe):
             worker = threading.Thread(target=lambda: responses.append(
                 TestClient(server.app).post("/v1/audio/transcriptions",
                                             files={"file": ("speech.wav", b"audio")})))

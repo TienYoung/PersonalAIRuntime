@@ -29,6 +29,10 @@ client would need a different way to locate the backend.
 
 With Voice Input focused, press **F8** or click the recording button to start
 and again to stop. The transcript is copied to the clipboard for manual paste.
+Select **Raw**, **Clean** (default on launch), or **Polish** before recording.
+Clean and Polish use the optional local editor. The status indicates when the
+original is returned instead. When the two differ, **Show original** changes
+the view; **Copy** copies the displayed version. Check edits before use.
 **Other devices** reports requests after remote clients
 upload audio, not microphone activity before upload. Remote clients do not
 need to change.

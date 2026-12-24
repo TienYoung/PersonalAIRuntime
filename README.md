@@ -8,7 +8,7 @@ First [prepare the Windows speech backend](VoiceGateway/Windows/README.md). Then
 
 1. Wait for the model to warm up after starting the client. Closing the client does not stop the backend. Use **Stop backend** in the client to end it explicitly; reopening the client starts it again. The client does not have a tray icon.
 2. With Voice Input focused, press **F8** to start recording and again to stop, or use the recording button. Recording uses the default microphone and stops automatically after about 119 seconds.
-3. The transcript replaces the clipboard. Switch to the target app and paste it. Use **Copy** to recover the last result.
+3. **Clean** removes hesitations and repetition. **Polish** also rewrites for clarity. **Raw** bypasses editing. The transcript replaces the clipboard. Check important details before pasting; use **Show original** and **Copy** to recover the ASR text.
 4. Close the window to exit the client. The backend stays online for other clients.
 
 The client keeps audio and the last transcript in memory. Clipboard history, sync, and target apps may retain text.
@@ -28,7 +28,7 @@ Run from the repository root in PowerShell with the Windows backend running:
 
 ```powershell
 dotnet build PersonalAIRuntime.slnx -c Release -p:Platform=x64
-uv run --project VoiceGateway/Windows --locked python -B -m unittest discover VoiceGateway/Windows -p test_activity.py
+uv run --project VoiceGateway/Windows --locked python -B -m unittest discover VoiceGateway/Windows
 curl.exe --fail-with-body http://127.0.0.1:8765/health
 curl.exe --fail-with-body http://127.0.0.1:8765/activity
 ```
@@ -38,4 +38,3 @@ Check that F8 toggles recording only in Voice Input and the transcript can be pa
 ## Next improvements
 
 - Validate the packaged WinUI 3 client with real dictation and remote requests before using it as the daily entry point. The upload-after-recording protocol cannot indicate that a remote user is speaking before the request arrives, and does not maintain a persistent device connection.
-- After more real-world use, consider an optional conservative transcript cleanup mode. Preserve the raw transcript, remove clear filler and stutters, improve punctuation and sentence boundaries, but do not invent facts or silently change names, numbers, terminology, or intended emphasis. Fall back to the raw transcript if cleanup fails.

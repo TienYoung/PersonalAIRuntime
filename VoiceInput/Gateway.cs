@@ -14,7 +14,8 @@ internal sealed class Gateway
         Timeout = TimeSpan.FromSeconds(90)
     };
     private record Health(bool Ready, string Model);
-    private record Transcript(string Text);
+    internal record Transcript(string Text, string? Mode,
+        [property: System.Text.Json.Serialization.JsonPropertyName("raw_text")] string? RawText);
     internal record Activity(bool Active, bool RemoteActive, bool RemoteRecent);
 
     public async Task<bool> Ready()
@@ -31,14 +32,16 @@ internal sealed class Gateway
         }
     }
 
-    public async Task<string> Recognize(byte[] wav)
+    public async Task<Transcript> Recognize(byte[] wav, string mode)
     {
         using var body = new MultipartFormDataContent();
         body.Add(new ByteArrayContent(wav), "file", "speech.wav");
         body.Add(new StringContent("zh"), "language");
+        body.Add(new StringContent(mode), "mode");
         using var response = await http.PostAsync("v1/audio/transcriptions", body);
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<Transcript>())?.Text?.Trim() ?? "";
+        return await response.Content.ReadFromJsonAsync<Transcript>()
+            ?? throw new InvalidDataException("Missing transcript.");
     }
 
     public async Task<Activity?> GetActivity()

@@ -6,9 +6,10 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 import numpy as np
 import uvicorn
+from cleanup import Editor
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import PlainTextResponse
 
@@ -56,9 +57,11 @@ def decode(data):
 
 def transcribe(model, audio, language):
     import torch
+    context = CONTEXT if os.getenv("VOICE_ASR_CONTEXT") == "1" else ""
     with torch.inference_mode():
-        result = model.transcribe(audio=(audio, 16000), language=language, context=CONTEXT)
-    return result[0].text.strip() if result else ""
+        result = model.transcribe(audio=(audio, 16000), language=language, context=context)
+    text = result[0].text.strip() if result else ""
+    return "" if text == context else text
 
 @asynccontextmanager
 async def lifespan(app):
@@ -81,13 +84,22 @@ async def lifespan(app):
     transcribe(model, audio, "Chinese")
     torch.cuda.synchronize()
     app.state.model = model
-    yield
+    try:
+        try:
+            editor.start()
+        except Exception as exc:
+            editor.stop()
+            print(f"Optional text editor unavailable: {type(exc).__name__}", flush=True)
+        yield
+    finally:
+        editor.stop()
 
+editor = Editor()
 app = FastAPI(lifespan=lifespan)
 
 @app.get("/health")
 def health():
-    return {"ready": hasattr(app.state, "model"), "model": MODEL}
+    return {"ready": hasattr(app.state, "model"), "model": MODEL, "editor": editor.running}
 
 @app.get("/activity")
 def activity():
@@ -99,7 +111,8 @@ def activity():
 @app.post("/v1/audio/transcriptions")
 @app.post("/audio/transcriptions")
 def recognize(request: Request, file: UploadFile = File(...), language: Optional[str] = Form(None),
-               response_format: str = Form("json")):
+              response_format: str = Form("json"),
+              mode: Literal["raw", "clean", "polish"] = Form("raw")):
     # Ignore client model names. Only the preloaded model is served.
     global ACTIVE, REMOTE_ACTIVE, LAST_REMOTE
     remote = request.client is not None and request.client.host not in ("127.0.0.1", "::1")
@@ -114,19 +127,30 @@ def recognize(request: Request, file: UploadFile = File(...), language: Optional
         with LOCK:
             start = time.perf_counter()
             audio = decode(file.file.read(LIMIT + 1))
-            text = transcribe(app.state.model, audio, lang)
+            text = transcribe(app.state.model, audio, lang) if np.any(audio) else ""
             elapsed = (time.perf_counter() - start) * 1000
+            raw = text
+            applied = "raw"
+            edit_start = time.perf_counter()
+            if mode != "raw" and raw:
+                edited = editor.edit(raw, mode)
+                if edited:
+                    text, applied = edited, mode
+            edit_ms = (time.perf_counter() - edit_start) * 1000
     finally:
         with ACTIVITY_LOCK:
             ACTIVE -= 1
             if remote:
                 REMOTE_ACTIVE -= 1
                 LAST_REMOTE = time.monotonic()
-    headers = {"Server-Timing": f"decode_asr;dur={elapsed:.1f}"}
+    headers = {"Server-Timing": f"decode_asr;dur={elapsed:.1f}, edit;dur={edit_ms:.1f}"}
     if response_format == "text":
         return PlainTextResponse(text, headers=headers)
     from fastapi.responses import JSONResponse
-    return JSONResponse({"text": text}, headers=headers)
+    payload = {"text": text}
+    if mode != "raw":
+        payload.update(raw_text=raw, mode=applied)
+    return JSONResponse(payload, headers=headers)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8765, workers=1)

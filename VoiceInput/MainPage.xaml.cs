@@ -10,6 +10,7 @@ public sealed partial class MainPage : Page
     private readonly DispatcherQueueTimer refreshTimer;
     private Recorder? recorder;
     private string lastText = "";
+    private string originalText = "";
     private bool online, busy, polling, closed, stopping, stoppedByUser;
     private string? startupError;
 
@@ -82,6 +83,7 @@ public sealed partial class MainPage : Page
     private void UpdateRecordButton()
     {
         RecordButton.IsEnabled = recorder != null || online && !busy;
+        Mode.IsEnabled = recorder is null && !busy;
         RecordButton.Content = recorder != null ? "Stop recording" : busy ? "Transcribing..." : "Start recording";
         StopBackendButton.IsEnabled = online && BackendControl.IsRunning()
                                       && recorder is null && !busy && !stopping;
@@ -136,13 +138,20 @@ public sealed partial class MainPage : Page
             busy = true;
             UpdateRecordButton();
             CaptureStatus.Text = "Transcribing your audio...";
-            var text = await gateway.Recognize(wav);
+            var mode = Mode.SelectedIndex switch { 0 => "raw", 2 => "polish", _ => "clean" };
+            var result = await gateway.Recognize(wav, mode);
+            var text = result.Text;
             if (closed) return;
             if (text.Length == 0) { CaptureStatus.Text = "No speech recognized."; return; }
             lastText = text;
+            originalText = result.RawText ?? text;
+            Original.IsChecked = false;
+            Original.IsEnabled = originalText != text;
             TranscriptBox.Text = text;
             CopyButton.IsEnabled = true;
-            CaptureStatus.Text = await TranscriptClipboard.CopyAsync(text);
+            var status = await TranscriptClipboard.CopyAsync(text);
+            CaptureStatus.Text = mode != "raw" && result.Mode != mode
+                ? "Returning original transcript. " + status : status;
         }
         catch (Exception error) { if (!closed) CaptureStatus.Text = "Dictation failed: " + error.Message; }
         finally
@@ -153,9 +162,14 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private void Original_Click(object sender, RoutedEventArgs args)
+    {
+        TranscriptBox.Text = Original.IsChecked == true ? originalText : lastText;
+    }
+
     private async void Copy_Click(object sender, RoutedEventArgs args)
     {
-        try { CaptureStatus.Text = await TranscriptClipboard.CopyAsync(lastText); }
+        try { CaptureStatus.Text = await TranscriptClipboard.CopyAsync(TranscriptBox.Text); }
         catch (Exception error) { CaptureStatus.Text = "Copy failed: " + error.Message; }
     }
 }
