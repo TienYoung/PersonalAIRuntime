@@ -37,12 +37,14 @@ the client after a reboot, other devices cannot use the backend.
 
 ## Optional GPU text editor
 
-Download **both** Windows x64 CUDA 13.5 archives from llama.cpp b13681:
+Desktop and CLI setup use [LlamaInstaller](../../VoiceInput.Core/LlamaInstaller.cs)
+to download, verify and unpack both Windows x64 CUDA 13.5 archives. For manual
+repair, download both files from llama.cpp b13681:
 
 - [llama-server and libraries](https://github.com/ggml-org/llama.cpp/releases/download/b13681/llama-b13681-bin-win-cuda-13.5-x64.zip)
 - [CUDA runtime and cuBLAS](https://github.com/ggml-org/llama.cpp/releases/download/b13681/cudart-llama-bin-win-cuda-13.5-x64.zip)
 
-Compare `Get-FileHash` SHA-256 values with [prepare.py](prepare.py).
+Compare `Get-FileHash` SHA-256 values with the hashes in `LlamaInstaller.cs`.
 Extract both archives directly into `.runtime\llama-b13681`.
 `llama-server.exe` and `cudart64_13.dll` must be side by side. If setup
 reports an incomplete installation, move that directory aside and rerun setup.
@@ -58,7 +60,10 @@ Repair from the local cache with `dotnet run --project VoiceInput.Cli --no-resto
 Restart the backend. `/health` reports `editor: true` when the local worker
 is running. The backend starts one llama-server on a dynamic loopback port
 after ASR warmup and stops it on graceful shutdown. Both models stay loaded.
-Override `VOICE_LLAMA_SERVER`, `VOICE_GGUF` (absolute file paths) or
+The desktop and CLI launchers pass the managed executable path through
+`VOICE_LLAMA_SERVER`. Set it explicitly when launching Python directly.
+An absolute override during setup skips both archives and checks the supplied
+executable with `--version`. Override `VOICE_LLAMA_SERVER`, `VOICE_GGUF` (absolute file paths) or
 `VOICE_GPU_LAYERS` (default `all`) before startup to test another configuration.
 If the editor cannot start, speech recognition remains available.
 

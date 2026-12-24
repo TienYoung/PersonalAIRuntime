@@ -15,12 +15,6 @@ from huggingface_hub import hf_hub_download
 DEFAULT_MODEL = "Qwen3.5-4B"
 REVISION = "e87f176479d0855a907a41277aca2f8ee7a09523"
 TERMS = Path(__file__).with_name("dictionary.local.json")
-LLAMA_DIR = "llama-b13681"
-
-
-def llama_binary():
-    default = Path(os.getenv("VOICE_RUNTIME") or Path(__file__).resolve().parents[2] / ".runtime") / LLAMA_DIR / "llama-server.exe"
-    return Path(os.getenv("VOICE_LLAMA_SERVER") or default)
 
 
 def editor_weights(*, offline=True):
@@ -133,7 +127,7 @@ class Editor:
             sock.bind(("127.0.0.1", 0))
             self.port = sock.getsockname()[1]
         self.process = subprocess.Popen([
-            llama_binary(), "-m", model,
+            os.environ["VOICE_LLAMA_SERVER"], "-m", model,
             "--host", "127.0.0.1", "--port", str(self.port), "-np", "1",
             "-ngl", os.getenv("VOICE_GPU_LAYERS", "all"), "-c", "4096",
             "-b", "256", "-ub", "128", "--no-webui", "--jinja",

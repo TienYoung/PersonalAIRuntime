@@ -35,9 +35,10 @@ dependencies. A standalone package instead uses `VoiceGateway` and `.runtime`
 under `%LOCALAPPDATA%\PersonalAIRuntime`. A running backend is reused. Stop it
 and reopen the client after updates to pick up changed scripts.
 
-Choose **Set up** to download the pinned uv binary, create the virtual
-environment and run `prepare.py`. The installer verifies the uv and llama.cpp
-ZIP hashes, reuses available model caches and leaves personal aliases alone.
+Choose **Set up** to install uv, the Python environment and llama.cpp.
+`VoiceInput.Core` verifies the ZIP hashes, checks `llama-server.exe --version`
+and initializes the dictionary only if missing. `prepare.py` checks CUDA and
+FFmpeg and prepares both models using the Hugging Face cache.
 Setup requires internet access and an NVIDIA driver supporting CUDA 13.5.
 It does not install drivers, certificates or firewall rules. If interrupted,
 reopen the app and retry. For runtime failures inspect `.runtime/server.log`.

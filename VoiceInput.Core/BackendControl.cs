@@ -53,6 +53,7 @@ public static class BackendControl
             CreateNoWindow = true
         };
         setup.Configure(info);
+        info.Environment["VOICE_LLAMA_SERVER"] = setup.LlamaServer;
         using var process = Process.Start(info);
         if (process is null) throw new InvalidOperationException("Could not start the speech backend.");
     }

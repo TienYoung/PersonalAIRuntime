@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http;
-using System.Security.Cryptography;
 
 namespace VoiceInput;
 
@@ -20,6 +19,8 @@ public sealed class BackendSetup
     private string Marker => Path.Combine(Root, ".prepared");
     private string Python => Path.Combine(Root, ".venv", "Scripts", "python.exe");
     internal string PythonWindow => Path.Combine(Root, ".venv", "Scripts", "pythonw.exe");
+    private readonly string? customServer = Environment.GetEnvironmentVariable("VOICE_LLAMA_SERVER");
+    internal string LlamaServer => string.IsNullOrEmpty(customServer) ? LlamaInstaller.Binary(Root) : customServer;
     public bool HasRuntime => Directory.Exists(Root);
 
     private FileStream AcquireLock()
@@ -111,58 +112,56 @@ public sealed class BackendSetup
             foreach (var file in Directory.GetFiles(Bundle))
                 File.WriteAllBytes(Path.Combine(Folder, Path.GetFileName(file)), File.ReadAllBytes(file));
         }
-        progress.Report("Downloading and verifying uv...");
-        string uv = await InstallUvAsync(token, offline);
+        using var http = new HttpClient();
+        var downloads = new ArchiveDownloader(http, progress, offline);
+        progress.Report("Preparing uv...");
+        string uv = await InstallUvAsync(downloads, token);
         progress.Report("Preparing Python 3.12 and GPU dependencies...");
         string version = File.ReadAllText(Path.Combine(Folder, ".python-version")).Trim();
         string[] install = ["python", "install", "--no-bin", "--no-registry", version];
         await RunAsync(uv, offline ? [..install, "--offline"] : install, progress, token);
         string[] sync = ["sync", "--locked", "--managed-python", "--no-python-downloads", "--python", version];
         await RunAsync(uv, offline ? [..sync, "--offline"] : sync, progress, token);
-        progress.Report("Checking CUDA and preparing llama.cpp...");
+        progress.Report("Preparing llama.cpp...");
+        if (string.IsNullOrEmpty(customServer))
+            await LlamaInstaller.InstallAsync(Root, downloads.FetchAsync, token);
+        else if (!Path.IsPathFullyQualified(customServer))
+            throw new InvalidOperationException("VOICE_LLAMA_SERVER must be an absolute path.");
+        await RunAsync(LlamaServer, ["--version"], progress, token);
+        progress.Report("Checking CUDA and preparing models...");
         string[] prepare = ["-B", "-u", "prepare.py"];
         await RunAsync(Python, offline ? [..prepare, "--offline"] : prepare, progress, token);
+        InitializeDictionary(Folder);
         File.Copy(Path.Combine(Folder, "uv.lock"), Path.Combine(Root, "uv.lock"), true);
         File.WriteAllText(Marker, UvVersion);
     }
 
-    private async Task<string> InstallUvAsync(CancellationToken token, bool offline)
+    internal static void InitializeDictionary(string folder)
+    {
+        string destination = Path.Combine(folder, "dictionary.local.json");
+        if (!File.Exists(destination))
+            File.Copy(Path.Combine(folder, "dictionary.example.json"), destination);
+    }
+
+    private async Task<string> InstallUvAsync(ArchiveDownloader downloads, CancellationToken token)
     {
         string directory = Directory.CreateDirectory(Path.Combine(Root, $"uv-{UvVersion}")).FullName;
         string archive = Path.Combine(directory, "uv.zip");
         string exe = Path.Combine(directory, "uv.exe");
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-        try
-        {
-            if (!File.Exists(archive))
-            {
-                if (offline) throw new FileNotFoundException("Missing cached uv archive.");
-                using var response = await http.GetAsync(
-                    $"https://github.com/astral-sh/uv/releases/download/{UvVersion}/uv-x86_64-pc-windows-msvc.zip", token);
-                response.EnsureSuccessStatusCode();
-                await using var file = File.Create(archive);
-                await response.Content.CopyToAsync(file, token);
-            }
-            await using var input = File.OpenRead(archive);
-            if (Convert.ToHexString(await SHA256.HashDataAsync(input, token)) != UvHash)
-                throw new InvalidDataException("uv archive verification failed. Retry setup.");
-            input.Position = 0;
-            using var zip = new ZipArchive(input);
-            var entry = zip.GetEntry("uv.exe") ?? throw new InvalidDataException("Missing uv.exe in archive.");
-            await using var source = entry.Open();
-            await using var dest = File.Create(exe);
-            await source.CopyToAsync(dest, token);
-            return exe;
-        }
-        catch
-        {
-            File.Delete(archive);
-            throw;
-        }
+        await downloads.FetchAsync(
+            $"https://github.com/astral-sh/uv/releases/download/{UvVersion}/uv-x86_64-pc-windows-msvc.zip",
+            archive, UvHash, token);
+        using var zip = ZipFile.OpenRead(archive);
+        var entry = zip.GetEntry("uv.exe") ?? throw new InvalidDataException("Missing uv.exe in archive.");
+        await using var source = entry.Open();
+        await using var dest = File.Create(exe);
+        await source.CopyToAsync(dest, token);
+        return exe;
     }
 
     private async Task RunAsync(string exe, string[] args, IProgress<string> progress, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var info = new ProcessStartInfo(exe)
         {
             WorkingDirectory = Folder, UseShellExecute = false, CreateNoWindow = true,
