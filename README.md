@@ -89,4 +89,7 @@ Check that F8 toggles recording only in Voice Input and the transcript can be pa
 
 ## Next improvements
 
+- Make the backend listen on loopback by default and require explicit opt-in
+  for LAN access. Document migration for existing remote clients and evaluate
+  authentication and transport encryption before supporting untrusted networks.
 - Validate the packaged WinUI 3 client with real dictation and remote requests before using it as the daily entry point. The upload-after-recording protocol cannot indicate that a remote user is speaking before the request arrives, and does not maintain a persistent device connection.

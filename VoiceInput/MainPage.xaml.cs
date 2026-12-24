@@ -10,12 +10,21 @@ public sealed partial class MainPage : Page
     [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
     private static extern bool PlaySound(string sound, nint module, uint flags);
 
+    private Task cuePlayback = Task.CompletedTask;
+
+    private void QueueRecordingCue()
+    {
+        // Synchronous playback on a worker keeps consecutive cues from cutting each other off.
+        cuePlayback = cuePlayback.ContinueWith(_ => PlayRecordingCue(), TaskScheduler.Default);
+    }
+
     private static void PlayRecordingCue()
     {
-        const uint asyncPlayback = 0x1, noDefault = 0x2, fileName = 0x20000;
+        const uint noDefault = 0x2, fileName = 0x20000, alias = 0x10000;
         var sound = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-            "Media", "Windows Navigation Start.wav");
-        PlaySound(sound, 0, asyncPlayback | noDefault | fileName);
+            "Media", "Speech Misrecognition.wav");
+        if (!PlaySound(sound, 0, noDefault | fileName))
+            PlaySound("SystemDefault", 0, alias);
     }
 
     private readonly DispatcherQueueTimer refreshTimer;
@@ -24,7 +33,7 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         ViewModel = new MainViewModel(ConfirmAsync, TranscriptClipboard.CopyAsync);
-        ViewModel.RecordingChanged += PlayRecordingCue;
+        ViewModel.RecordingChanged += QueueRecordingCue;
         InitializeComponent();
         refreshTimer = DispatcherQueue.CreateTimer();
         refreshTimer.Interval = TimeSpan.FromSeconds(2);
