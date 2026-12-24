@@ -12,6 +12,7 @@ internal interface IRecorder : IDisposable
     void Stop();
 }
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class Recorder : IRecorder
 {
     private readonly WaveInEvent mic = new()
@@ -39,7 +40,7 @@ internal sealed class Recorder : IRecorder
         mic.StartRecording();
     }
 
-    internal static byte[] ToWave(MemoryStream samples)
+    private static byte[] ToWave(MemoryStream samples)
     {
         using var wav = new MemoryStream();
         using (var writer = new WaveFileWriter(wav, new WaveFormat(16000, 16, 1)))

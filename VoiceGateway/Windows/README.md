@@ -7,7 +7,7 @@ and keeps the loaded models running while the desktop window is closed.
 ## Install or repair
 
 Follow the [new PC checklist](../../README.md#first-run-on-a-new-windows-pc).
-For automated backend setup only, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -BackendOnly`
+For automated backend setup, run `dotnet run --project VoiceInput.Cli -- setup`
 from the repository root. Stop the backend before repairing an existing installation.
 Both routes use [BackendSetup.cs](../../VoiceInput.Core/BackendSetup.cs) and place private dependencies under
 `.runtime` in the checkout. Do not create the directory manually: it needs
@@ -54,7 +54,7 @@ $env:HF_HUB_CACHE = "$env:HF_HOME\hub"
 .\.runtime\.venv\Scripts\hf.exe download unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf --revision e87f176479d0855a907a41277aca2f8ee7a09523
 ```
 
-Check the installed files with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -BackendOnly -Offline`.
+Repair from the local cache with `dotnet run --project VoiceInput.Cli --no-restore -- setup --offline`.
 Restart the backend. `/health` reports `editor: true` when the local worker
 is running. The backend starts one llama-server on a dynamic loopback port
 after ASR warmup and stops it on graceful shutdown. Both models stay loaded.

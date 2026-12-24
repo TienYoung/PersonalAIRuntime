@@ -12,7 +12,11 @@ public sealed class DictationSession
     private IRecorder? recorder;
 
     public DictationSession(Gateway gateway)
-        : this(gateway, () => new Recorder(), () => Environment.TickCount64) { }
+        : this(gateway, CreateRecorder, () => Environment.TickCount64) { }
+
+    private static IRecorder CreateRecorder() => OperatingSystem.IsWindows()
+        ? new Recorder()
+        : throw new PlatformNotSupportedException("Microphone recording requires Windows.");
 
     internal DictationSession(Gateway gateway, Func<IRecorder> createRecorder, Func<long> now)
     {

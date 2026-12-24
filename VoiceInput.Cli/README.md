@@ -27,7 +27,7 @@ Use Ctrl+C to cancel. Exit codes: 0 success, 1 operation failed, 2 usage or
 missing confirmation, 130 cancellation.
 
 For a cached offline repair, use `dotnet run --project VoiceInput.Cli --no-restore -- setup --offline`
-after restoring NuGet packages once, or use `setup.ps1 -Offline -BackendOnly`.
+after restoring NuGet packages once. Stop the backend before repairing the runtime.
 
 `dotnet run --project VoiceInput.Cli -- remove` prints the runtime path and
 refuses to delete it. Only `remove --confirm` permanently removes that managed

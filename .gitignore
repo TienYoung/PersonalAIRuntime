@@ -3,6 +3,7 @@ bin/
 obj/
 .vs/
 AppPackages/
+TestResults/
 __pycache__/
 *.pyc
 

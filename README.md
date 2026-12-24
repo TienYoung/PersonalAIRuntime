@@ -38,9 +38,10 @@ system drivers, SDKs and shared caches are separate. Choose **Set up** to
 download again. Remove the runtime before moving the checkout: Python
 environments contain absolute paths.
 
-- Optional command-line setup: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1`.
-  `-BackendOnly` skips the client build. `-Offline` requires prior NuGet
-  restores and a populated local runtime. Stop the backend first.
+- Optional [command-line setup](VoiceInput.Cli/README.md): `dotnet run --project VoiceInput.Cli -- setup`.
+  Stop the backend before repair. For offline repair, use
+  `dotnet run --project VoiceInput.Cli --no-restore -- setup --offline`
+  with prior NuGet restores and a populated local runtime.
 - To migrate personal aliases, copy `VoiceGateway/Windows/dictionary.local.json`
   separately. It is ignored by Git. Setup preserves an existing copy.
 - [Manual downloads, file locations and troubleshooting](VoiceGateway/Windows/README.md).
