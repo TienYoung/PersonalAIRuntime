@@ -17,7 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="..\VoiceGateway\Windows\run.py;..\VoiceGateway\Windows\server.py;..\VoiceGateway\Windows\cleanup.py;..\VoiceGateway\Windows\prepare.py;..\VoiceGateway\Windows\pyproject.toml;..\VoiceGateway\Windows\uv.lock;..\VoiceGateway\Windows\dictionary.example.json">
+    <Content Include="..\VoiceGateway\Windows\run.py;..\VoiceGateway\Windows\server.py;..\VoiceGateway\Windows\cleanup.py;..\VoiceGateway\Windows\prepare.py;..\VoiceGateway\Windows\pyproject.toml;..\VoiceGateway\Windows\.python-version;..\VoiceGateway\Windows\uv.lock;..\VoiceGateway\Windows\dictionary.example.json">
       <Link>Backend\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

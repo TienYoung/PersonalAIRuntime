@@ -7,6 +7,8 @@ __pycache__/
 *.pyc
 
 # Local recordings, credentials and environments
+/.runtime/
+/.runtime.lock
 *.wav
 *.m4a
 *.mp3

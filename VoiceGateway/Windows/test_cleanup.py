@@ -8,6 +8,23 @@ import server
 
 
 class CleanupTest(unittest.TestCase):
+    def test_hesitation_and_stutters(self):
+        phrase = "\u628a\uff0c\u5443\uff0c\u5168\u5168\u90e8\u5f04\u5f04\u5f04\u597d"
+        self.assertEqual(cleanup.remove_stutters(phrase), "\u628a\uff0c\u5168\u90e8\u5f04\u597d")
+        action = "\u542f\u52a8\u7684\u65f6\u5019"
+        restart = "\u7b2c\u4e00\u6b21" + action
+        self.assertEqual(cleanup.remove_stutters(action + "\uff0c" + restart), restart)
+        for text in ("\u55ef", "\u201c\u5443\u201d", "\u597d\u597d\u597d", "ID 0012"):
+            self.assertEqual(cleanup.remove_stutters(text), text)
+
+    def test_rejected_rewrite_keeps_safe_cleanup(self):
+        editor = cleanup.Editor()
+        editor.process = Mock()
+        editor.process.poll.return_value = None
+        result = {"choices": [{"message": {"content": "ID 12"}, "finish_reason": "stop"}]}
+        with patch.object(editor, "request", return_value=result):
+            self.assertEqual(editor.edit("\u55ef\uff0cID 0012", "clean"), "ID 0012")
+
     def test_digit_runs(self):
         for source, expected in [
             ("\u5e7a\u4e09\u516d", "136"),

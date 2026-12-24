@@ -10,34 +10,100 @@ internal sealed class BackendSetup
     private const string UvVersion = "0.13.13";
     private const string UvHash = "B656D0FEE47BFAC6D2656743C74131B248AAADCFA7359FA0B0C05B07D8ED576A";
     private static readonly string Bundle = Path.Combine(AppContext.BaseDirectory, "Backend");
-    private static readonly string Root = Path.Combine(
+    private static readonly string Installed = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PersonalAIRuntime");
     private readonly string? development = BackendControl.FindDevelopmentBackend();
-    internal string Folder => development ?? Path.Combine(Root, "VoiceGateway");
-    private string Marker => Path.Combine(Folder, ".prepared.local.txt");
-    private string Python => Path.Combine(Folder, ".venv", "Scripts", "python.exe");
+    internal string Folder => development ?? Path.Combine(Installed, "VoiceGateway");
+    internal string Root => Path.Combine(development == null ? Installed : Path.GetFullPath(Path.Combine(Folder, "../..")), ".runtime");
+    private const string Owner = "VoiceInput runtime v1";
+    private string Ownership => Path.Combine(Root, ".voiceinput");
+    private string Marker => Path.Combine(Root, ".prepared");
+    private string Python => Path.Combine(Root, ".venv", "Scripts", "python.exe");
+    internal string PythonWindow => Path.Combine(Root, ".venv", "Scripts", "pythonw.exe");
+    internal bool HasRuntime => Directory.Exists(Root);
+
+    private FileStream AcquireLock()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Root)!);
+        return new FileStream(Root + ".lock", FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                              1, FileOptions.DeleteOnClose);
+    }
+
+    private void CheckOwner()
+    {
+        if ((File.GetAttributes(Root) & FileAttributes.ReparsePoint) != 0 ||
+            !File.Exists(Ownership) || File.ReadAllText(Ownership) != Owner)
+            throw new InvalidOperationException($"Unrecognized runtime directory. Check {Root} manually.");
+    }
+
+    internal void Remove()
+    {
+        using var guard = AcquireLock();
+        if (BackendControl.IsRunning()) throw new InvalidOperationException("Stop the backend before removal.");
+        if (!HasRuntime) return;
+        CheckOwner();
+        File.Delete(Marker);
+        // Keep the ownership marker until the end so interrupted removal can be retried.
+        foreach (var entry in new DirectoryInfo(Root).EnumerateFileSystemInfos())
+        {
+            if (entry.FullName.Equals(Ownership, StringComparison.OrdinalIgnoreCase)) continue;
+            if (entry is DirectoryInfo dir) dir.Delete(recursive: !dir.Attributes.HasFlag(FileAttributes.ReparsePoint));
+            else entry.Delete();
+        }
+        File.Delete(Ownership);
+        Directory.Delete(Root);
+    }
+
+    internal void Configure(ProcessStartInfo info)
+    {
+        var env = info.Environment;
+        env["VOICE_RUNTIME"] = Root;
+        env["UV_PROJECT_ENVIRONMENT"] = Path.Combine(Root, ".venv");
+        env["UV_CACHE_DIR"] = Path.Combine(Root, "cache", "uv");
+        env["UV_PYTHON_INSTALL_DIR"] = Path.Combine(Root, "python");
+        env["UV_PYTHON_BIN_DIR"] = Path.Combine(Root, "bin");
+        env["HF_HOME"] = Path.Combine(Root, "models");
+        env["HF_HUB_CACHE"] = Path.Combine(Root, "models", "hub");
+        env["TORCH_HOME"] = Path.Combine(Root, "cache", "torch");
+        env["CUDA_CACHE_PATH"] = Path.Combine(Root, "cache", "cuda");
+        env["PYTHONUTF8"] = "1";
+        env["TMP"] = env["TEMP"] = Path.Combine(Root, "temp");
+        env.Remove("PYTHONHOME");
+        env.Remove("PYTHONPATH");
+        env.Remove("VIRTUAL_ENV");
+    }
 
     internal bool Prepared()
     {
-        if (!File.Exists(Python) || !File.Exists(Path.Combine(Folder, ".venv", "Scripts", "pythonw.exe")))
+        if (!HasRuntime) return false;
+        CheckOwner();
+        if (!File.Exists(Python) || !File.Exists(PythonWindow) || !File.Exists(Marker) ||
+            File.ReadAllText(Marker) != UvVersion || !File.Exists(Path.Combine(Root, "uv.lock")) ||
+            !File.ReadAllBytes(Path.Combine(Root, "uv.lock")).SequenceEqual(File.ReadAllBytes(
+                Path.Combine(development ?? Bundle, "uv.lock"))))
             return false;
         if (development != null) return true;
-        return File.Exists(Marker) && File.ReadAllText(Marker) == UvVersion && Directory.GetFiles(Bundle).All(file =>
+        return Directory.GetFiles(Bundle).All(file =>
         {
             var local = Path.Combine(Folder, Path.GetFileName(file));
             return File.Exists(local) && File.ReadAllBytes(local).SequenceEqual(File.ReadAllBytes(file));
         });
     }
 
-    internal async Task InstallAsync(IProgress<string> progress, CancellationToken token)
+    internal async Task InstallAsync(IProgress<string> progress, CancellationToken token, bool offline = false)
     {
         if (!OperatingSystem.IsWindows() || System.Runtime.InteropServices.RuntimeInformation.OSArchitecture
                 != System.Runtime.InteropServices.Architecture.X64)
             throw new PlatformNotSupportedException("Local models require Windows x64 and an NVIDIA GPU.");
-        Directory.CreateDirectory(Root);
-        using var setupLock = File.Open(Path.Combine(Root, "setup.lock"), FileMode.OpenOrCreate,
-                                        FileAccess.Write, FileShare.None);
+        using var setupLock = AcquireLock();
         if (BackendControl.IsRunning()) throw new InvalidOperationException("Stop the backend before setup.");
+        if (HasRuntime) CheckOwner();
+        else
+        {
+            Directory.CreateDirectory(Root);
+            File.WriteAllText(Ownership, Owner);
+        }
+        Directory.CreateDirectory(Path.Combine(Root, "temp"));
         Directory.CreateDirectory(Folder);
         File.Delete(Marker);
         if (development == null)
@@ -46,15 +112,21 @@ internal sealed class BackendSetup
                 File.WriteAllBytes(Path.Combine(Folder, Path.GetFileName(file)), File.ReadAllBytes(file));
         }
         progress.Report("Downloading and verifying uv...");
-        string uv = await InstallUvAsync(token);
+        string uv = await InstallUvAsync(token, offline);
         progress.Report("Preparing Python 3.12 and GPU dependencies...");
-        await RunAsync(uv, ["sync", "--locked", "--python", "3.12"], progress, token);
+        string version = File.ReadAllText(Path.Combine(Folder, ".python-version")).Trim();
+        string[] install = ["python", "install", "--no-bin", "--no-registry", version];
+        await RunAsync(uv, offline ? [..install, "--offline"] : install, progress, token);
+        string[] sync = ["sync", "--locked", "--managed-python", "--no-python-downloads", "--python", version];
+        await RunAsync(uv, offline ? [..sync, "--offline"] : sync, progress, token);
         progress.Report("Checking CUDA and preparing llama.cpp...");
-        await RunAsync(Python, ["-B", "-u", "prepare.py"], progress, token);
+        string[] prepare = ["-B", "-u", "prepare.py"];
+        await RunAsync(Python, offline ? [..prepare, "--offline"] : prepare, progress, token);
+        File.Copy(Path.Combine(Folder, "uv.lock"), Path.Combine(Root, "uv.lock"), true);
         File.WriteAllText(Marker, UvVersion);
     }
 
-    private static async Task<string> InstallUvAsync(CancellationToken token)
+    private async Task<string> InstallUvAsync(CancellationToken token, bool offline)
     {
         string directory = Directory.CreateDirectory(Path.Combine(Root, $"uv-{UvVersion}")).FullName;
         string archive = Path.Combine(directory, "uv.zip");
@@ -64,6 +136,7 @@ internal sealed class BackendSetup
         {
             if (!File.Exists(archive))
             {
+                if (offline) throw new FileNotFoundException("Missing cached uv archive.");
                 using var response = await http.GetAsync(
                     $"https://github.com/astral-sh/uv/releases/download/{UvVersion}/uv-x86_64-pc-windows-msvc.zip", token);
                 response.EnsureSuccessStatusCode();
@@ -95,8 +168,7 @@ internal sealed class BackendSetup
             WorkingDirectory = Folder, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true
         };
-        info.Environment["UV_PROJECT_ENVIRONMENT"] = Path.Combine(Folder, ".venv");
-        info.Environment["PYTHONUTF8"] = "1";
+        Configure(info);
         foreach (string arg in args) info.ArgumentList.Add(arg);
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start setup.");
         using var registration = token.Register(() =>

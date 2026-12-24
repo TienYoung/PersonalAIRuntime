@@ -11,6 +11,9 @@ internal static class BackendControl
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint OpenEvent(uint desiredAccess, bool inheritHandle, string name);
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint OpenMutex(uint desiredAccess, bool inheritHandle, string name);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool SetEvent(nint handle);
 
@@ -19,7 +22,8 @@ internal static class BackendControl
 
     internal static bool IsRunning()
     {
-        nint handle = OpenEvent(EventModifyState, false, StopEvent);
+        // The mutex covers startup and teardown as well as the HTTP serving phase.
+        nint handle = OpenMutex(0x00100000, false, @"Local\PersonalAIRuntime.SpeechBackend.SingleInstance");
         if (handle == 0) return false;
         CloseHandle(handle);
         return true;
@@ -38,16 +42,18 @@ internal static class BackendControl
         return null;
     }
 
-    internal static void Start(string backend)
+    internal static void Start(BackendSetup setup)
     {
         if (IsRunning()) return;
-        using var process = Process.Start(new ProcessStartInfo(Path.Combine(backend, ".venv", "Scripts", "pythonw.exe"))
+        var info = new ProcessStartInfo(setup.PythonWindow)
         {
-            ArgumentList = { "-B", Path.Combine(backend, "run.py") },
-            WorkingDirectory = backend,
+            ArgumentList = { "-B", Path.Combine(setup.Folder, "run.py") },
+            WorkingDirectory = setup.Folder,
             UseShellExecute = false,
             CreateNoWindow = true
-        });
+        };
+        setup.Configure(info);
+        using var process = Process.Start(info);
         if (process is null) throw new InvalidOperationException("Could not start the speech backend.");
     }
 

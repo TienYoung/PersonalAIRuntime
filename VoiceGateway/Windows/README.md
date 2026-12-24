@@ -9,18 +9,22 @@ and keeps the loaded models running while the desktop window is closed.
 Follow the [new PC checklist](../../README.md#first-run-on-a-new-windows-pc).
 For automated backend setup only, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -BackendOnly`
 from the repository root. Stop the backend before repairing an existing installation.
-The steps below are the manual alternative. Weight downloads use the Hugging
-Face cache (normally `%USERPROFILE%\.cache\huggingface\hub`). Run all steps
-as the same Windows user who will launch the client.
+Both routes use `BackendSetup.cs` and place private dependencies under
+`.runtime` in the checkout. Do not create the directory manually: it needs
+an ownership marker for safe removal. Keep the dictionary in `VoiceGateway/Windows`.
+The paths below are for repairing individual downloads after setup has started.
 
 ### Speech recognition
 
-From the repository root in PowerShell, with [uv](https://docs.astral.sh/uv/)
-and an NVIDIA driver compatible with CUDA 12.8 installed:
+Setup checks the [uv archive](https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-pc-windows-msvc.zip)
+against a pinned hash and installs the Python version in `.python-version`
+without adding commands to PATH or registering Python. The virtual environment
+is `.runtime/.venv`. To retry a model download after Python setup:
 
 ```powershell
-uv sync --project VoiceGateway/Windows --locked --python 3.12
-uv run --project VoiceGateway/Windows --locked hf download Qwen/Qwen3-ASR-1.7B --revision 7278e1e70fe206f11671096ffdd38061171dd6e5
+$env:HF_HOME = "$PWD\.runtime\models"
+$env:HF_HUB_CACHE = "$env:HF_HOME\hub"
+.\.runtime\.venv\Scripts\hf.exe download Qwen/Qwen3-ASR-1.7B --revision 7278e1e70fe206f11671096ffdd38061171dd6e5
 ```
 
 The locked environment includes CUDA-enabled PyTorch and a bundled FFmpeg.
@@ -39,13 +43,15 @@ Download **both** Windows x64 CUDA 13.5 archives from llama.cpp b13681:
 - [CUDA runtime and cuBLAS](https://github.com/ggml-org/llama.cpp/releases/download/b13681/cudart-llama-bin-win-cuda-13.5-x64.zip)
 
 Compare `Get-FileHash` SHA-256 values with [prepare.py](prepare.py).
-Extract both archives directly into `%LOCALAPPDATA%\PersonalAIRuntime\llama-b13681`.
+Extract both archives directly into `.runtime\llama-b13681`.
 `llama-server.exe` and `cudart64_13.dll` must be side by side. If setup
 reports an incomplete installation, move that directory aside and rerun setup.
 Download the [Qwen3.5-4B Q4_K_M weights](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/e87f176479d0855a907a41277aca2f8ee7a09523) once:
 
 ```powershell
-uv run --project VoiceGateway/Windows --locked hf download unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf --revision e87f176479d0855a907a41277aca2f8ee7a09523
+$env:HF_HOME = "$PWD\.runtime\models"
+$env:HF_HUB_CACHE = "$env:HF_HOME\hub"
+.\.runtime\.venv\Scripts\hf.exe download unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf --revision e87f176479d0855a907a41277aca2f8ee7a09523
 ```
 
 Check the installed files with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -BackendOnly -Offline`.
@@ -58,8 +64,9 @@ If the editor cannot start, speech recognition remains available.
 
 Multipart `mode` defaults to `raw` for existing clients. `clean` and `polish`
 return `text`, `raw_text` and the applied `mode` in JSON. Plain text returns
-only `text`. Unavailable, timed-out, truncated or rejected edits return raw
-text. Editing shares the request lock and adds latency for queued clients.
+only `text`. Unavailable, timed-out or truncated edits return raw text.
+Rejected rewrites can retain conservative stutter cleanup. Editing shares
+the request lock and adds latency for queued clients.
 The local model can still make mistakes; safeguards check selected tokens,
 not semantic equivalence. Requests and editor output are not logged.
 
@@ -74,7 +81,7 @@ spoken digit sequences. There is no phonetic or fuzzy matching. ASCII letters,
 digits and underscores block matches at either edge; adjacent Chinese characters
 do not. To protect a longer word containing an alias, map the whole word to
 itself. Add separate entries for alternate spellings. Test changes in Clean
-or Polish; if validation fails, the original ASR text is returned.
+or Polish; use Show original to inspect the ASR text.
 These aliases never enter the ASR prompt. Raw mode
 skips all editing. The legacy technical ASR prompt can leak into transcripts
 on silent audio; it is now off for all modes. Set `VOICE_ASR_CONTEXT=1` to
@@ -100,13 +107,13 @@ to check corrections.
 ## Operation
 
 The backend uses one Uvicorn worker and writes startup errors to
-`VoiceGateway/Windows/server.log` (ignored by Git). No audio or transcript
+`.runtime/server.log` (ignored by Git). No audio or transcript
 bodies are logged. **Stop backend** in the client requests a graceful
 shutdown; closing the client does not stop the backend. Restart by reopening
 the client. An old log ending with "Uvicorn running" does not prove that the
 process is still alive.
 
-Run `uv run --project VoiceGateway/Windows --locked python VoiceGateway/Windows/run.py`
+Run `dotnet run --project VoiceGateway/Setup/Setup.csproj -- --start`
 for troubleshooting without the client. Do not run both at once.
 If the service fails at startup,
 check the log for an occupied port, a missing model snapshot or CUDA failure.

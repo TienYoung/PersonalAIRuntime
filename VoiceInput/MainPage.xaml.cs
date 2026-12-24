@@ -10,6 +10,7 @@ public sealed partial class MainPage : Page
     private readonly BackendSetup setup = new();
     private readonly CancellationTokenSource lifetime = new();
     private bool installing;
+    private bool removing;
     private long? warmupStarted;
     private readonly DispatcherQueueTimer refreshTimer;
     private Recorder? recorder;
@@ -69,7 +70,7 @@ public sealed partial class MainPage : Page
     {
         startupError = null;
         warmupStarted = Environment.TickCount64;
-        BackendControl.Start(setup.Folder);
+        BackendControl.Start(setup);
     }
 
     private async Task SetupAsync()
@@ -79,7 +80,7 @@ public sealed partial class MainPage : Page
         {
             XamlRoot = XamlRoot,
             Title = "Set up local voice input?",
-            Content = "Download uv, Python, GPU libraries, llama.cpp and both Qwen models from GitHub, Python package indexes, PyTorch and Hugging Face. This can use several GB of data and disk space. An NVIDIA driver supporting CUDA 13.5 is required. Keep this window open until setup finishes.",
+            Content = $"Install uv, Python, GPU libraries, llama.cpp and both Qwen models in:\n\n{setup.Root}\n\nAllow several GB of downloads and disk space. An NVIDIA driver supporting CUDA 13.5 is required. Keep this window open until setup finishes.",
             PrimaryButtonText = "Download and set up", CloseButtonText = "Cancel"
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary || closed || online) return;
@@ -105,6 +106,36 @@ public sealed partial class MainPage : Page
             {
                 await RefreshAsync();
             }
+        }
+    }
+
+    private async void Remove_Click(object sender, RoutedEventArgs args)
+    {
+        if (closed || online || removing || installing || busy || recorder != null || BackendControl.IsRunning()) return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Remove all local dependencies?",
+            Content = $"Permanently delete everything in:\n\n{setup.Root}\n\nThis includes both models, Python, uv, llama.cpp, libraries, caches and logs. Your dictionary and source files stay intact. Setup will need to download the runtime again.",
+            PrimaryButtonText = "Remove runtime", CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary || closed || online) return;
+        removing = true;
+        startupError = "Removing local dependencies...";
+        ServiceStatus.Text = startupError;
+        UpdateRecordButton();
+        try
+        {
+            await Task.Run(setup.Remove);
+            history.Clear();
+            startupError = "Runtime removed. Set up again to use voice input.";
+        }
+        catch (Exception error) { startupError = "Removal failed: " + error.Message; }
+        finally
+        {
+            removing = false;
+            if (!closed) await RefreshAsync();
         }
     }
 
@@ -162,7 +193,9 @@ public sealed partial class MainPage : Page
 
     private void UpdateRecordButton()
     {
-        RecordButton.IsEnabled = recorder != null || online && !busy;
+        RecordButton.IsEnabled = recorder != null || online && !busy && !stopping && !removing;
+        RemoveButton.IsEnabled = !online && !installing && !removing && !busy && !stopping &&
+                                 recorder is null && setup.HasRuntime && !BackendControl.IsRunning();
         Mode.IsEnabled = recorder is null && !busy;
         ExpireContext();
         RecordButton.Content = recorder != null ? "Stop recording" : busy ? "Transcribing..." : "Start recording";
@@ -171,7 +204,7 @@ public sealed partial class MainPage : Page
         ToolTipService.SetToolTip(StopBackendButton, needsSetup
             ? "Install or repair local models" : "Stop the speech service for all devices");
         StopBackendButton.IsEnabled = (needsSetup || online && BackendControl.IsRunning())
-                                      && recorder is null && !busy && !stopping && !installing;
+                                      && recorder is null && !busy && !stopping && !installing && !removing;
     }
 
     private async void StopBackend_Click(object sender, RoutedEventArgs args)

@@ -6,10 +6,7 @@ $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
     throw 'Use an x64 PowerShell session on Windows x64.'
 }
-if (!(Get-Command uv -ErrorAction SilentlyContinue)) {
-    throw 'Install uv (winget install --id astral-sh.uv -e) and reopen PowerShell.'
-}
-if (!$BackendOnly -and !(Get-Command dotnet -ErrorAction SilentlyContinue)) {
+if (!(Get-Command dotnet -ErrorAction SilentlyContinue)) {
     throw 'Install the .NET 10 SDK (winget install --id Microsoft.DotNet.SDK.10 -e) and reopen PowerShell.'
 }
 if (!(Get-Command nvidia-smi -ErrorAction SilentlyContinue)) {
@@ -17,16 +14,9 @@ if (!(Get-Command nvidia-smi -ErrorAction SilentlyContinue)) {
 }
 Push-Location $PSScriptRoot
 try {
-    $backend = 'VoiceGateway/Windows'
-    $sync = @('sync', '--project', $backend, '--locked', '--python', '3.12')
-    $prepare = @('-B', "$backend/prepare.py")
-    if ($Offline) {
-        $sync += '--offline'
-        $prepare += '--offline'
-    }
-    & uv @sync
-    if ($LASTEXITCODE) { throw 'Python environment setup failed. See VoiceGateway/Windows/README.md.' }
-    & "$backend/.venv/Scripts/python.exe" @prepare
+    $prepare = @('run', '--project', 'VoiceGateway/Setup/Setup.csproj')
+    if ($Offline) { $prepare += @('--no-restore', '--', '--offline') }
+    & dotnet @prepare
     if ($LASTEXITCODE) { throw 'Backend setup failed. See VoiceGateway/Windows/README.md for manual downloads.' }
     if (!$BackendOnly) {
         $build = @('build', 'VoiceInput/VoiceInput.csproj', '-c', 'Debug', '-p:Platform=x64')

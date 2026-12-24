@@ -3,7 +3,7 @@
 `PersonalAIRuntime.slnx` contains the `VoiceInput` packaged WinUI 3 project.
 The client uses native WinUI controls and the Windows backend at
 `127.0.0.1:8765`. In this local development layout, it starts the backend
-with `VoiceGateway/Windows/.venv/Scripts/pythonw.exe` if needed. Keep the
+with `.runtime/.venv/Scripts/pythonw.exe` if needed. Keep the
 solution and backend in the same repository. Closing the window leaves the
 backend running for other devices; use **Stop backend** to shut it down.
 There is no tray icon or logon autostart.
@@ -29,10 +29,10 @@ App SDK and .NET runtime dependencies must be available on the target machine.
 
 ## First launch setup
 
-The x64 package includes a `Backend` folder with Python sources, a starter
-dictionary, `pyproject.toml` and `uv.lock`. An installed client copies them to
-`%LOCALAPPDATA%\PersonalAIRuntime\VoiceGateway` after confirmation. A checkout
-uses `VoiceGateway/Windows` directly. A running backend is reused. Stop it
+Development builds use `VoiceGateway/Windows` for source and the personal
+dictionary. The repository's `.runtime` directory holds all managed
+dependencies. A standalone package instead uses `VoiceGateway` and `.runtime`
+under `%LOCALAPPDATA%\PersonalAIRuntime`. A running backend is reused. Stop it
 and reopen the client after updates to pick up changed scripts.
 
 Choose **Set up** to download the pinned uv binary, create the virtual
@@ -40,9 +40,11 @@ environment and run `prepare.py`. The installer verifies the uv and llama.cpp
 ZIP hashes, reuses available model caches and leaves personal aliases alone.
 Setup requires internet access and an NVIDIA driver supporting CUDA 13.5.
 It does not install drivers, certificates or firewall rules. If interrupted,
-reopen the app and retry. For runtime failures inspect `server.log` in the
-backend directory. Keep a separate backup of `dictionary.local.json`.
-Model caches can remain after uninstall.
+reopen the app and retry. For runtime failures inspect `.runtime/server.log`.
+Use **Stop backend** followed by **Remove runtime** to delete dependencies,
+including partial downloads. The confirmation shows the exact path. Removal
+requires the ownership marker and refuses a linked root. The dictionary
+remains outside this directory. Back it up separately.
 
 ## Dictation
 

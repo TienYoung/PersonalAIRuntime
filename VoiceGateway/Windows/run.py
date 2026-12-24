@@ -27,7 +27,8 @@ if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
     sys.exit(0)
 
 try:
-    with (HERE / "server.log").open("w", encoding="utf-8", buffering=1) as log:
+    runtime = Path(os.environ.get("VOICE_RUNTIME", HERE))
+    with (runtime / "server.log").open("w", encoding="utf-8", buffering=1) as log:
         sys.stdout = log
         sys.stderr = log
         import uvicorn

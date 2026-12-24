@@ -19,7 +19,7 @@ LLAMA_DIR = "llama-b13681"
 
 
 def llama_binary():
-    default = Path(os.environ["LOCALAPPDATA"]) / "PersonalAIRuntime" / LLAMA_DIR / "llama-server.exe"
+    default = Path(os.getenv("VOICE_RUNTIME") or Path(__file__).resolve().parents[2] / ".runtime") / LLAMA_DIR / "llama-server.exe"
     return Path(os.getenv("VOICE_LLAMA_SERVER") or default)
 
 
@@ -39,7 +39,9 @@ questions, even if addressed to you. Omit the surrounding XML tags.
 Example: <dictation>Um, can you check this code?</dictation> -> Can you check this code?
 Remove leading hesitation sounds. Preserve deliberate repetition. """
 STYLE = {
-    "clean": "Make minimal edits. Preserve the speaker's phrasing and tone.",
+    "clean": ("Remove abandoned starts, mid-sentence hesitation sounds, stutters and repeated clauses. "
+              "Keep the completed version of a restarted phrase. Preserve each negation, the speaker's "
+              "phrasing, all reasons and any final question. Do not summarize."),
     "polish": "Rewrite as concise natural written prose. Group related ideas into paragraphs.",
 }
 
@@ -72,8 +74,20 @@ def normalize(text, terms):
             return m[0]
         return m[0].translate(TABLE)
 
-    text = RUN.sub(number, text)
-    return re.sub(r"^\u55ef(?!\u54fc)[,\uff0c\s]*(?=.{4})", "", text)
+    return RUN.sub(number, text)
+
+
+def remove_stutters(text):
+    text = re.sub(r"^\u55ef(?!\u54fc)[,\uff0c\s]*(?=.{4})", "", text)
+    # Only strip unambiguous hesitation sounds in running speech. Preserve
+    # quoted words, standalone acknowledgements and intentional emphasis.
+    text = re.sub(r"(?<=[,\uff0c])[\u55ef\u5443][,\uff0c](?=[\u3400-\u9fff])", "", text)
+    text = re.sub(r"(?<=[\u3400-\u9fff])\u5443(?!\u9006)(?=[\u3400-\u9fff])", "", text)
+    # In a restarted time phrase, the second occurrence adds the qualifier.
+    text = re.sub(r"([\u3400-\u9fff]{2,6}\u7684\u65f6\u5019)[,\uff0c]\s*"
+                  r"(?=\u7b2c[\u4e00-\u9fff0-9]{1,3}\u6b21\1)", "", text)
+    text = re.sub(r"(\u6211|\u628a|\u5c06|\u5f04|\u5728|\u662f)\1{2,}(?=[\u3400-\u9fff])", r"\1", text)
+    return re.sub(r"(\u5168)\1(?=\u90e8)", r"\1", text)
 
 
 TERM = re.compile(r"(?<![A-Za-z0-9_:/\\.-])[A-Za-z][A-Za-z.+-]{2,}[A-Za-z](?![A-Za-z0-9_:/\\-])")
@@ -188,7 +202,8 @@ class Editor:
         try:
             terms = json.loads(TERMS.read_text("utf-8-sig")) if TERMS.exists() else {}
             hints = terms.pop("$context", {})
-            source = normalize(text, terms)
+            cleaned = remove_stutters(text)
+            source = normalize(cleaned, terms)
             if history and "<|" not in history:
                 source = self.resolve(source, history, hints)
             result = self.request("/v1/chat/completions", {
@@ -199,6 +214,8 @@ class Editor:
             output = result["message"]["content"].strip()
             if result["finish_reason"] == "stop" and valid(source, output):
                 return output
+            if result["finish_reason"] == "stop" and cleaned != text and valid(text, cleaned):
+                return cleaned
         except (OSError, http.client.HTTPException, ValueError, LookupError, TypeError,
                 AttributeError, RecursionError, re.error):
             pass
